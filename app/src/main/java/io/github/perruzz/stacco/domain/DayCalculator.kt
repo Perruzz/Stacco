@@ -116,23 +116,24 @@ object DayCalculator {
      * Result of a completed day, or null if the day is incomplete or inconsistent.
      * [clockShift] is how far the clocks moved during the day (daylight saving, see
      * [WorkCalendar.result]): the stamps are clock times, the worked time is real time.
-     * [covered] says whether a permit or recovery hours count on the day ([WorkCalendar.covered]).
+     * [recovering] says whether on-call recovery hours count on the day ([OnCall.recoveryHeld]).
      */
     fun result(
         r: DayRecord,
         rules: BreakRules,
         required: Int,
         clockShift: Int = 0,
-        covered: Boolean = r.coveredMinutes > 0,
+        recovering: Boolean = r.recoveryMinutes > 0,
     ): DayResult? {
         val entry = r.entry ?: return null
         val exit = r.exit ?: return null
         if (issues(r).isNotEmpty()) return null
         val b = breakInfo(r, rules, required, now = null)
         val worked = max(0, exit - entry - b.deducted - clockShift)
-        // With a permit (or on-call recovery hours) the day can only cost hours, never add them:
-        // time worked beyond the reduced day does not go to the bank (that cover was not needed).
-        val delta = if (covered) min(0, worked - required) else worked - required
+        // A permit only shortens the day: the time worked beyond what is left goes to the bank as on
+        // any other day (8h with 2h of permit, 6h03 worked: +3m). With on-call recovery hours the day
+        // can only cost hours, never add them: that recovery was not needed.
+        val delta = if (recovering) min(0, worked - required) else worked - required
         return DayResult(worked = worked, required = required, delta = delta)
     }
 
@@ -166,7 +167,9 @@ object DayCalculator {
      * @param plannedStart / [plannedEnd] the planned shift (shift mode). With a shift the target exit
      * is simply the end of the shift (earlier by a permit or recovery hours) and the hour bank cannot
      * shorten the day.
-     * @param covered whether a permit or recovery hours count on the day ([WorkCalendar.covered]).
+     * @param covered whether a permit or recovery hours count on the day ([WorkCalendar.covered]):
+     * either one brings the end of a shift forward.
+     * @param recovering whether on-call recovery hours do ([OnCall.recoveryHeld]): see [result].
      * @param clockShift how far the clocks move between two times of the day ([clockShift]): on the
      * nights the clocks change, the time worked and the exits follow the real time, as the result does.
      */
@@ -180,6 +183,7 @@ object DayCalculator {
         plannedStart: Int? = null,
         plannedEnd: Int? = null,
         covered: Boolean = r.coveredMinutes > 0,
+        recovering: Boolean = r.recoveryMinutes > 0,
         clockShift: (from: Int, to: Int) -> Int = { _, _ -> 0 },
     ): DayProjection {
         val issues = issues(r)
@@ -221,9 +225,9 @@ object DayCalculator {
             standardExit = exitAfter(required)
             minimumExit = exitAfter(minimum)
             // Worked minutes that bring the bank back to zero, never below the daily minimum.
-            // With a permit staying longer recovers nothing, so never past the standard exit.
-            val recovery = max(minimum, required - bankBefore)
-            val bankTargetWorked = if (covered) min(recovery, required) else recovery
+            // With on-call recovery hours staying longer adds nothing, so never past the standard exit.
+            val breakEven = max(minimum, required - bankBefore)
+            val bankTargetWorked = if (recovering) min(breakEven, required) else breakEven
             bankExit = exitAfter(bankTargetWorked)
             bankUsage = required - bankTargetWorked
         }
@@ -244,7 +248,7 @@ object DayCalculator {
             earliestReturn = earliestReturn,
             plannedStart = plannedStart,
             plannedEnd = plannedEnd,
-            result = if (phase == DayPhase.DONE) result(r, rules, required, clockShift(entry, r.exit ?: now), covered) else null,
+            result = if (phase == DayPhase.DONE) result(r, rules, required, clockShift(entry, r.exit ?: now), recovering) else null,
             issues = issues,
         )
     }

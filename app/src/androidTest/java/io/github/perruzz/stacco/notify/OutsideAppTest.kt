@@ -26,7 +26,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -128,20 +127,21 @@ class OutsideAppTest {
         val entry = minutes - 58
         val settings = NotificationSettings(exitReminderLeadMinutes = 5)
         use(data(DayRecord(entry = entry), daily = 60, notifications = settings))
-        val reminder = shown(Notifications.ID_EXIT)
-        assertNotNull("the reminder", reminder)
-        assertEquals(listOf(text.getString(R.string.notif_action_exit)), reminder!!.notification.actionTitles())
+        // Android queues notifications: the shade follows a moment after each post or cancel.
+        assertTrue("the reminder", eventually { shown(Notifications.ID_EXIT) != null })
+        assertEquals(listOf(text.getString(R.string.notif_action_exit)), shown(Notifications.ID_EXIT)!!.notification.actionTitles())
         // Not posted again for the same exit.
         Notifications.cancel(context, Notifications.ID_EXIT)
+        assertTrue("taken away", eventually { shown(Notifications.ID_EXIT) == null })
         AppSync.sync(context)
-        assertNull(shown(Notifications.ID_EXIT))
+        assertTrueFor(500) { shown(Notifications.ID_EXIT) == null }
         // Posted again, the exit stamped in the app: its button would stamp it a second time.
         context.getSharedPreferences("exit_reminder", Context.MODE_PRIVATE).edit().clear().commit()
         AppSync.sync(context)
-        assertNotNull(shown(Notifications.ID_EXIT))
+        assertTrue("posted again", eventually { shown(Notifications.ID_EXIT) != null })
         use(data(DayRecord(entry = entry, exit = minutes), daily = 60, notifications = settings))
-        assertNull("still in the shade", shown(Notifications.ID_EXIT))
-        assertNull(shown(Notifications.ID_LIVE))
+        assertTrue("still in the shade", eventually { shown(Notifications.ID_EXIT) == null })
+        assertTrue("the workday still in the shade", eventually { shown(Notifications.ID_LIVE) == null })
     }
 
     @Test

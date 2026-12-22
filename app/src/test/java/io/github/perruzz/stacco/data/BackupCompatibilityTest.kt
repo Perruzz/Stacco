@@ -79,8 +79,9 @@ class BackupCompatibilityTest {
         val data = backup("1.0.0")
         assertEquals("Giulia", data.profile.name)
         assertEquals(11, data.days.size)
-        // 2h anchor, +5 +10 -30 +180 (Saturday) 0 (permit) +45, -15 corrected; 11 and 13 November left out.
-        assertEquals(315, BankCalculator.compute(data, d("2026-11-14")).balance)
+        // 2h anchor, +5 +10 -30 +180 (Saturday) +60 (8h worked with 1h of permit) +45, -15 corrected;
+        // 11 and 13 November left out.
+        assertEquals(375, BankCalculator.compute(data, d("2026-11-14")).balance)
         assertEquals(d("2026-11-13") to DayFix.MISSING_EXIT, Engine.dayToFix(data, d("2026-11-14")))
         assertEquals(d("2026-11-11") to DayFix.INCONSISTENT, Engine.dayToFix(data, d("2026-11-12")))
     }

@@ -152,6 +152,25 @@ class OnCallTest {
     }
 
     @Test
+    fun `recovery hours keep their rule on a day with a permit too`() {
+        // 8h day: 2h of permit and 2h of recovery leave 4h.
+        val day = d("2026-11-18")
+        fun delta(exit: Int, recovery: Int) = WorkCalendar.from(
+            onCall(earnedInNovember() + ("2026-11-18" to DayRecord(entry = t(8), exit = exit, leaveMinutes = 2 * h, recoveryMinutes = recovery)), bankAnchor),
+        ).delta(day)
+        assertEquals(0, delta(t(12), recovery = 2 * h))
+        assertEquals(0, delta(t(13), recovery = 2 * h)) // an hour more: that recovery was not needed
+        assertEquals(-1 * h, delta(t(11), recovery = 2 * h))
+        // The permit alone (6h left): the extra time goes to the bank.
+        assertEquals(3, delta(t(14, 3), recovery = 0))
+        // With a negative bank Today suggests no later exit: staying would recover nothing.
+        val record = DayRecord(entry = t(8), leaveMinutes = 2 * h, recoveryMinutes = 2 * h)
+        val p = DayCalculator.project(record, BreakRules(0), required = 4 * h, minimum = 3 * h, bankBefore = -1 * h, now = t(9))
+        assertEquals(t(12), p.standardExit)
+        assertEquals(t(12), p.bankExit)
+    }
+
+    @Test
     fun `a whole day of recovery needs no stamps`() {
         val data = onCall(earnedInNovember() + ("2026-11-18" to DayRecord(recoveryMinutes = 8 * h)), bankAnchor)
         val cal = WorkCalendar.from(data)

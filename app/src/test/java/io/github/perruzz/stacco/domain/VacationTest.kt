@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class VacationTest {
 
@@ -12,15 +13,28 @@ class VacationTest {
     private fun t(h: Int, m: Int = 0) = h * 60 + m
     private val h = 60
 
-    // --- Permits: the day can cost hours, never add them -------------------------------------
+    // --- Permits: they shorten the day, and what is worked beyond it goes to the bank ---------
 
     @Test
-    fun `working more than needed with a permit does not go to the bank`() {
-        // 8h day, 4h permit, 5h worked: the extra hour is a wasted permit, not a credit.
+    fun `two hours of permit and 6h03 worked on an 8h day give the bank three minutes`() {
+        // No lunch break is due on the 6h left.
+        val monday = d("2026-11-16")
+        val day = DayRecord(entry = t(8), exit = t(14, 3), leaveMinutes = 2 * h)
+        val saved = data(VacationSettings(annualMinutes = 160 * h), mapOf("2026-11-16" to day))
+        assertEquals(DayResult(worked = 6 * h + 3, required = 6 * h, delta = 3), WorkCalendar.from(saved).result(monday))
+        // The same in the bank and on Today; the permit still costs its two hours of vacation.
+        assertEquals(3, BankCalculator.compute(saved, monday).balance)
+        assertEquals(3, Engine.snapshot(saved, LocalDateTime.of(2026, 11, 16, 14, 5)).projection.result?.delta)
+        assertEquals(2 * h, VacationCalculator.balance(saved, monday).used)
+    }
+
+    @Test
+    fun `working more than what a permit leaves goes to the bank`() {
+        // 8h day, 4h permit, 5h worked: one hour more than due.
         val day = DayRecord(entry = t(8), breakOut = t(12), breakIn = t(12, 30), exit = t(13, 30), leaveMinutes = 4 * h)
         val cal = WorkCalendar(WorkSettings(), mapOf(d("2026-11-16") to day))
         assertEquals(4 * h, cal.required(d("2026-11-16")))
-        assertEquals(0, cal.delta(d("2026-11-16")))
+        assertEquals(1 * h, cal.delta(d("2026-11-16")))
         val result = DayCalculator.result(day, BreakRules(30), 4 * h)!!
         assertEquals(5 * h, result.worked)
     }
@@ -39,17 +53,37 @@ class VacationTest {
         val five = DayRecord(entry = t(8), exit = t(13), leaveMinutes = 4 * h)
         val three = DayRecord(entry = t(8), exit = t(11), leaveMinutes = 4 * h)
         val cal = WorkCalendar(WorkSettings(), mapOf(d("2026-11-16") to five, d("2026-11-17") to three))
-        assertEquals(0, cal.delta(d("2026-11-16")))
+        assertEquals(1 * h, cal.delta(d("2026-11-16")))
         assertEquals(-1 * h, cal.delta(d("2026-11-17")))
     }
 
     @Test
-    fun `with a permit the bank is never recovered by staying longer`() {
+    fun `on a day a permit covers whole, everything worked goes to the bank`() {
+        val day = DayRecord(entry = t(8), exit = t(9, 30), leaveMinutes = 8 * h)
+        val cal = WorkCalendar(WorkSettings(), mapOf(d("2026-11-16") to day))
+        assertEquals(0, cal.required(d("2026-11-16")))
+        assertEquals(90, cal.delta(d("2026-11-16")))
+    }
+
+    @Test
+    fun `a permit on a shift - staying past the shorter end goes to the bank`() {
+        val work = WorkSettings(mode = WorkMode.SHIFTS, shifts = listOf(ShiftTemplate("m", "Mattina", t(6), t(14))))
+        fun delta(exit: Int) =
+            WorkCalendar(work, mapOf(d("2026-11-16") to DayRecord(shiftId = "m", entry = t(6), exit = exit, leaveMinutes = 2 * h))).delta(d("2026-11-16"))
+        assertEquals(0, delta(t(12))) // the shift ends two hours early
+        assertEquals(10, delta(t(12, 10)))
+        assertEquals(2 * h, delta(t(14)))
+        assertEquals(-30, delta(t(11, 30)))
+    }
+
+    @Test
+    fun `with a permit staying longer recovers a negative bank`() {
         val day = DayRecord(entry = t(8), leaveMinutes = 4 * h)
         val p = DayCalculator.project(day, BreakRules(30), required = 4 * h, minimum = 3 * h, bankBefore = -2 * h, now = t(9))
-        // Standard exit: 8:00 + 4h + 30m assumed break; no later "recovery" exit.
+        // Standard exit: 8:00 + 4h + 30m assumed break; two hours later the bank is even again.
         assertEquals(t(12, 30), p.standardExit)
-        assertEquals(t(12, 30), p.bankExit)
+        assertEquals(t(14, 30), p.bankExit)
+        assertEquals(-2 * h, p.bankUsage)
         // Leaving early with a positive bank is still possible.
         val early = DayCalculator.project(day, BreakRules(30), required = 4 * h, minimum = 3 * h, bankBefore = 2 * h, now = t(9))
         assertEquals(t(11, 30), early.bankExit)

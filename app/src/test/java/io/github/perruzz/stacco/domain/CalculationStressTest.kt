@@ -167,10 +167,10 @@ class CalculationStressTest {
                 assertEquals(label, if (required in 1..6 * h) 0 else 45, calendar.breakRules(friday).min)
                 if (required == 0) continue
                 val presence = required + calendar.breakRules(friday).min
-                // Worked exactly, five minutes short, twenty minutes over.
+                // Worked exactly, five minutes short, twenty minutes over: with a permit or without.
                 assertEquals(label, 0, day(DayRecord(entry = t(8), exit = t(8) + presence)).delta(friday))
                 assertEquals(label, -5, day(DayRecord(entry = t(8), exit = t(8) + presence - 5)).delta(friday))
-                assertEquals(label, if (leave > 0) 0 else 20, day(DayRecord(entry = t(8), exit = t(8) + presence + 20)).delta(friday))
+                assertEquals(label, 20, day(DayRecord(entry = t(8), exit = t(8) + presence + 20)).delta(friday))
                 // A shorter break stamped still counts as the minimum; a longer one as it is.
                 if (calendar.breakRules(friday).min > 0) {
                     val short = DayRecord(entry = t(8), breakOut = t(12), breakIn = t(12, 10), exit = t(8) + presence)
@@ -263,11 +263,12 @@ class CalculationStressTest {
             assertEquals(label, day - permit - held, calendar.required(date))
             assertEquals(label, permit, VacationCalculator.cost(calendar, date))
             assertEquals(label, held, OnCall.recoveryCost(calendar, date))
-            // The hour worked counts against what is left of the day (covered, it can only cost);
-            // on a day off, a permit left behind holds nothing back: it is all overtime.
+            // The hour worked counts against what is left of the day. With recovery hours it can only
+            // cost; with a permit alone what is beyond goes to the bank, and on a day off, where
+            // whatever was left behind holds nothing back, all of it does.
             val required = calendar.required(date)
             val worked = h - if (required > 0) calendar.breakRules(date).min else 0
-            val expected = if (permit + held > 0) min(0, worked - required) else worked - required
+            val expected = if (held > 0) min(0, worked - required) else worked - required
             assertEquals(label, if (day == 0) h else expected, calendar.delta(date))
         }
     }

@@ -199,7 +199,7 @@
     <string name="day_break">Pausa</string>
     <string name="day_bank">Banca ore</string>
     <string name="day_leave">Permesso / ROL</string>
-    <string name="day_leave_sub">Scala dalle ferie; con un permesso le ore in più non vanno in banca ore</string>
+    <string name="day_leave_sub">Accorcia la giornata e scala dalle ferie; le ore in più vanno in banca ore</string>
     <string name="day_rest_hint">Giorno di riposo. Se lavori, ogni minuto finisce in banca ore.</string>
     <string name="day_note">Note</string>
     <string name="day_clear">Cancella giornata</string>

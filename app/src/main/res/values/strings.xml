@@ -197,7 +197,7 @@
     <string name="day_break">Break</string>
     <string name="day_bank">Hour bank</string>
     <string name="day_leave">Leave hours</string>
-    <string name="day_leave_sub">Taken from vacation hours; with leave, extra time does not go to the bank</string>
+    <string name="day_leave_sub">Shortens the day and is taken from vacation hours; extra time goes to the hour bank</string>
     <string name="day_rest_hint">Day off. If you work, every minute goes to the hour bank.</string>
     <string name="day_note">Notes</string>
     <string name="day_clear">Clear day</string>

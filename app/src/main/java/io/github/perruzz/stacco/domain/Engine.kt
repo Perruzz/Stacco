@@ -212,6 +212,7 @@ object Engine {
             plannedStart = calendar.plannedStart(date),
             plannedEnd = calendar.plannedEnd(date),
             covered = calendar.covered(date) > 0,
+            recovering = OnCall.recoveryHeld(calendar, date) > 0,
             clockShift = { from, to -> clockShift(date, from, to) },
         )
         // A finished day reads the same as in the calendar and the bank (daylight saving included).
