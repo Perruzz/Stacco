@@ -180,19 +180,19 @@ class WorkCalendar(
     }
 
     /**
-     * The lunch break rule of the day. With a fixed schedule it is only due on days longer than
-     * six hours (as Italian law requires): a 4h part-time day, a short Friday or a day mostly
-     * covered by leave neither expects a break nor gets one deducted. Shifts keep their own break.
+     * The lunch break rule of the day. With a fixed schedule a break is only due on days longer
+     * than six hours (as Italian law requires): a 4h part-time day, a short Friday or a day a permit
+     * shortened neither expects a break nor loses one that was not stamped. A break stamped on such
+     * a day counts at least the minimum all the same. Shifts keep their own break.
      */
-    fun breakRules(date: LocalDate): BreakRules = BreakRules(
-        when {
-            isShiftDay(date) -> shift(date)?.breakMinutes ?: 0
-            required(date) in 1..SHORT_DAY_MINUTES -> 0
-            else -> work.minBreakMinutes
-        },
-    )
+    fun breakRules(date: LocalDate): BreakRules =
+        if (isShiftDay(date)) {
+            BreakRules(shift(date)?.breakMinutes ?: 0)
+        } else {
+            BreakRules(work.minBreakMinutes, due = required(date) !in 1..SHORT_DAY_MINUTES)
+        }
 
-    fun expectsBreak(date: LocalDate): Boolean = breakRules(date).min > 0
+    fun expectsBreak(date: LocalDate): Boolean = breakRules(date).unstamped > 0
 
     /** Planned start of the shift (shift mode, working day). */
     fun plannedStart(date: LocalDate): Int? =
@@ -252,7 +252,7 @@ class WorkCalendar(
         }
 
     companion object {
-        /** Up to this many hours of work no lunch break is due. */
+        /** Up to this many hours of work no lunch break is due (one that is stamped still counts). */
         const val SHORT_DAY_MINUTES = 6 * 60
 
         /** The last calendar built: the same data comes back every second from the clock. */

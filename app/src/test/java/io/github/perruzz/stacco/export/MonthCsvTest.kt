@@ -43,7 +43,7 @@ class MonthCsvTest {
         ),
     )
 
-    private fun lines() = MonthCsv.build(data, YearMonth.of(2026, 11), labels, today = LocalDate.parse("2026-11-30"))
+    private fun lines(data: StaccoData = this.data) = MonthCsv.build(data, YearMonth.of(2026, 11), labels, today = LocalDate.parse("2026-11-30"))
         .removePrefix("﻿").split("\r\n").filter { it.isNotEmpty() }
 
     @Test
@@ -57,6 +57,15 @@ class MonthCsvTest {
         assertTrue(lines.any { it.startsWith("2026-11-01;SUN;ALL_SAINTS;") })
         // Header + 30 days + an empty separator row + totals row + 6 counters + bank line.
         assertEquals(1 + 30 + 1 + 1 + 6 + 1, lines.size)
+    }
+
+    @Test
+    fun `a permit day with a short stamped break shows the break that counts`() {
+        // 8h with 2h of permit, 8:17 -> 14:50 with 27m of lunch: 30m count, 6h03 worked.
+        val day = DayRecord(entry = 8 * 60 + 17, breakOut = 12 * 60 + 25, breakIn = 12 * 60 + 52, exit = 14 * 60 + 50, leaveMinutes = 120)
+        val lines = lines(StaccoData(onboardingDone = true, days = mapOf("2026-11-16" to day)))
+        assertEquals("2026-11-16;MON;OFFICE;;08:17;12:25;12:52;14:50;2:00;0:30;6:03;6:00;+0:03;", lines.first { it.startsWith("2026-11-16") })
+        assertTrue("Banca ore al 2026-11-30;+0:03" in lines)
     }
 
     @Test

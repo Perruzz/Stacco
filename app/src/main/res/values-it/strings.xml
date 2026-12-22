@@ -280,7 +280,7 @@
     <string name="settings_holidays_sub">Le feste nazionali non sono giorni lavorativi</string>
     <string name="settings_break">Pausa pranzo</string>
     <string name="settings_min_break">Pausa minima</string>
-    <string name="settings_min_break_sub">Una pausa più breve conta comunque così, anche se non la timbri. Sotto le 6 ore di lavoro la pausa non è dovuta.</string>
+    <string name="settings_min_break_sub">Una pausa più breve conta comunque così. Se non la timbri si toglie lo stesso, tranne nelle giornate fino a 6 ore.</string>
     <string name="settings_bank">Banca ore</string>
     <string name="settings_balance">Saldo banca ore</string>
     <string name="settings_balance_sub">Modificalo per allinearti al saldo aziendale</string>
@@ -359,7 +359,7 @@
     <string name="ob_work_title">Il tuo orario</string>
     <string name="ob_work_body">Quante ore devi lavorare al giorno, e quante come minimo?</string>
     <string name="ob_work_explainer">Con %1$s al giorno e %2$s minime potrai usare fino a %3$s al giorno dalla banca ore.</string>
-    <string name="ob_break_explainer">Una pausa più corta di %1$s conta comunque %1$s. Se non timbri la pausa, Stacco applica la minima; nelle giornate fino a 6 ore la pausa non è dovuta.</string>
+    <string name="ob_break_explainer">Una pausa più corta di %1$s conta comunque %1$s. Se non timbri la pausa, Stacco applica la minima, tranne nelle giornate fino a 6 ore.</string>
     <string name="ob_bank_title">La tua banca ore</string>
     <string name="ob_bank_body">Quanto hai adesso in banca ore? E quali sono le regole della tua azienda?</string>
     <string name="ob_smart_title">Smart working</string>

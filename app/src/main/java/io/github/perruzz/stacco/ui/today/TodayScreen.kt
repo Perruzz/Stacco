@@ -344,11 +344,11 @@ private fun suggestedExit(data: StaccoData, date: LocalDate): Int? {
     calendar.plannedEnd(date)?.let { return it }
     val out = record.breakOut
     val back = record.breakIn
-    val min = calendar.breakRules(date).min
+    val rules = calendar.breakRules(date)
     val pause = when {
-        out != null && back != null -> maxOf(back - out, min)
-        calendar.expectsBreak(date) -> min
-        else -> 0
+        out != null && back != null -> maxOf(back - out, rules.min)
+        out != null -> rules.min
+        else -> rules.unstamped
     }
     return entry + calendar.required(date) + pause
 }

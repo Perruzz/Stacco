@@ -130,7 +130,7 @@ class OnCallTest {
         val cal = WorkCalendar.from(data)
         val day = d("2026-11-18")
         assertEquals(1 * h, cal.required(day))
-        assertEquals(0, cal.breakRules(day).min) // a 1h day has no lunch break
+        assertEquals(0, cal.breakRules(day).unstamped) // a 1h day has no lunch break
         assertEquals(0, cal.delta(day))
         assertEquals(2 * h, BankCalculator.compute(data, d("2026-11-30")).balance)
         // Vacation and permits are not touched.
@@ -139,6 +139,18 @@ class OnCallTest {
         assertEquals(7 * h, OnCall.recoveryCost(cal, day))
         val earned = RecoveryCalculator.compute(onCall(earnedInNovember()), day, rome).balance
         assertEquals(earned - 7 * h, RecoveryCalculator.compute(data, day, rome).balance)
+    }
+
+    @Test
+    fun `a stamped break counts at least the minimum on a day recovery hours bring to six`() {
+        // 8h with 2h of recovery, in at 8:17, lunch 12:25-12:52: 30 minutes count, even at 14:47.
+        fun delta(exit: Int): Int? {
+            val day = DayRecord(entry = t(8, 17), breakOut = t(12, 25), breakIn = t(12, 52), exit = exit, recoveryMinutes = 2 * h)
+            return WorkCalendar.from(onCall(earnedInNovember() + ("2026-11-18" to day), bankAnchor)).delta(d("2026-11-18"))
+        }
+        assertEquals(0, delta(t(14, 47)))
+        assertEquals(-2, delta(t(14, 45)))
+        assertEquals(0, delta(t(14, 50))) // with recovery, staying longer still adds nothing
     }
 
     @Test

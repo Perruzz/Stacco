@@ -270,7 +270,8 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
             initialMinutes = current ?: when (slot) {
                 StampSlot.ENTRY -> shift?.start ?: (9 * 60)
                 StampSlot.BREAK_IN -> record.breakOut?.let { it + rules.min.coerceAtLeast(1) }
-                StampSlot.EXIT -> shift?.endAbsolute ?: record.entry?.let { it + required + rules.min }
+                StampSlot.EXIT -> shift?.endAbsolute
+                    ?: record.entry?.let { it + required + if (breakInfo.assumed) rules.unstamped else breakInfo.deducted }
                 else -> record.entry?.plus(4 * 60) ?: (13 * 60)
             },
             icon = slot.icon,

@@ -3,8 +3,17 @@ package io.github.perruzz.stacco.domain
 import kotlin.math.max
 import kotlin.math.min
 
-/** Company rule for the lunch break: a shorter break still counts as [min] minutes. */
-data class BreakRules(val min: Int)
+/**
+ * Company rule for the lunch break.
+ *
+ * @property min what a stamped break counts for at least, however short the day.
+ * @property due whether the day loses [min] even when no break was stamped: not on days of up to
+ * six hours (see [WorkCalendar.breakRules]).
+ */
+data class BreakRules(val min: Int, val due: Boolean = true) {
+    /** Minutes deducted when no break is stamped. */
+    val unstamped: Int get() = if (due) min else 0
+}
 
 /**
  * How the break is accounted for.
@@ -83,6 +92,9 @@ object DayCalculator {
     }
 
     /**
+     * A stamped break counts for its length, and never for less than the minimum: on a day a permit
+     * brings to six hours as on any other. The six-hour rule only concerns a break not stamped.
+     *
      * @param required minutes required today (0 on a non-working day: everything is overtime).
      * @param now minutes since midnight, used for an ongoing break. Null for historical days.
      */
@@ -93,9 +105,9 @@ object DayCalculator {
             out != null && back != null -> measured(back - out, rules, ongoing = false)
             out != null && r.exit == null -> measured((now ?: out) - out, rules, ongoing = true)
             else -> {
-                // No break stamped: the company deducts the minimum break anyway.
+                // No break stamped: the company deducts the minimum break anyway, where one is due.
                 // On extra (non-working) days nothing is assumed.
-                val assumed = if (required > 0) rules.min else 0
+                val assumed = if (required > 0) rules.unstamped else 0
                 BreakInfo(actual = null, deducted = assumed, assumed = true, ongoing = false, shortfall = 0)
             }
         }
@@ -255,5 +267,5 @@ object DayCalculator {
 
     /** Exit time if the user clocked in right now (for the empty state preview). */
     fun previewExit(now: Int, required: Int, rules: BreakRules): Int =
-        now + required + if (required > 0) rules.min else 0
+        now + required + if (required > 0) rules.unstamped else 0
 }

@@ -35,6 +35,27 @@ class DayCalculatorTest {
     }
 
     @Test
+    fun `where no break is due only a stamped one is deducted, never less than the minimum`() {
+        // A day of up to six hours: see WorkCalendar.breakRules.
+        val short = BreakRules(min = 30, due = false)
+        fun pause(out: Int?, back: Int?, now: Int? = null, by: BreakRules = short) =
+            DayCalculator.breakInfo(DayRecord(entry = t(8), breakOut = out, breakIn = back), by, required = 360, now = now).deducted
+        assertEquals(0, pause(null, null))
+        assertEquals(30, pause(t(12, 15), t(12, 30)))
+        assertEquals(30, pause(t(12, 25), t(12, 52)))
+        assertEquals(30, pause(t(12), t(12, 30)))
+        assertEquals(45, pause(t(12), t(12, 45)))
+        // While it lasts, too.
+        assertEquals(30, pause(t(12), null, now = t(12, 10)))
+        assertEquals(50, pause(t(12), null, now = t(12, 50)))
+        // With the minimum break at zero the real one counts.
+        assertEquals(15, pause(t(12, 15), t(12, 30), by = BreakRules(0, due = false)))
+        // Clocking in now: the break is only added to the exit where it is due.
+        assertEquals(t(14), DayCalculator.previewExit(t(8), 360, short))
+        assertEquals(t(16, 30), DayCalculator.previewExit(t(8), 480, rules))
+    }
+
+    @Test
     fun `long break is simply the actual break`() {
         // Out 12:00, back 14:00 -> 2h of break, exit at 18:00.
         val p = DayCalculator.project(

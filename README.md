@@ -67,7 +67,7 @@ La 2.0 è la versione pronta per Google Play, dopo cinque revisioni complete: ca
 - Tutti gli orari si possono correggere toccandoli, con un **selettore a rotella 3D** che "ticchetta" sotto il dito.
 - **Il calcolo di oggi**:
   - **Uscita standard** = entrata + ore giornaliere + pausa conteggiata.
-  - **Pausa conteggiata**: se non timbri la pausa si applica la minima; se è più corta della minima conta comunque la minima; se è più lunga conta per intero e l'uscita si sposta di conseguenza. Nelle giornate fino a 6 ore (part-time, venerdì corto, mezza giornata di permesso) la pausa non è dovuta, come prevede la legge.
+  - **Pausa conteggiata**: se non timbri la pausa si applica la minima; se è più corta della minima conta comunque la minima; se è più lunga conta per intero e l'uscita si sposta di conseguenza. Nelle giornate fino a 6 ore (part-time, venerdì corto, giorno accorciato da un permesso) la pausa non è dovuta, come prevede la legge: se non la timbri non si toglie nulla, se la timbri vale almeno la minima come sempre (8h con 2h di permesso, pausa 12:25 → 12:52: si contano 30m).
   - **Arrotondamenti**: se l'azienda arrotonda le timbrature (per esempio entrata al quarto d'ora successivo, uscita al precedente, con qualche minuto di tolleranza), Stacco conta gli orari arrotondati ovunque: conto alla rovescia, giornata, calendario, banca ore ed export. Le timbrature restano quelle vere e accanto vedi *conteggiata alle 08:15*.
   - **Con la banca ore**: con saldo positivo ti dice quanto prima puoi uscire, rispettando le **ore minime** giornaliere; con saldo negativo ti dice fino a che ora restare per recuperare (e quanto recuperare al giorno fino a fine mese).
   - **Uscita minima**: l'orario più presto consentito dalle ore minime.
@@ -143,7 +143,7 @@ Ogni azienda ha le sue regole: in Stacco sono tutte impostabili.
 | Giorni lavorativi | Lun–Ven | Calendario, giorni in sede rimanenti |
 | Festività italiane | Sì | Le feste nazionali non sono lavorative |
 | Santo patrono | 7 dicembre | La festa del patrono della città in cui lavori, ogni anno |
-| Pausa minima | 30m | Una pausa 12:00 → 12:20 conta comunque 30m (nelle giornate oltre le 6 ore) |
+| Pausa minima | 30m | Una pausa 12:00 → 12:20 conta comunque 30m; se non la timbri si applica solo nelle giornate oltre le 6 ore |
 | Arrotondamenti | 15 min | Entrata per eccesso, uscita per difetto, tolleranza in minuti |
 | Storico dell'orario | Dal 1° dicembre | Ogni modifica all'orario vale da una data: i giorni prima restano calcolati con l'orario di allora |
 | Scadenza saldo positivo | Trimestrale | Mai, mensile, bimestrale, trimestrale, quadrimestrale, semestrale, annuale |

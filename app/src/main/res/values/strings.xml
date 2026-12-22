@@ -277,7 +277,7 @@
     <string name="settings_holidays_sub">National holidays are not working days</string>
     <string name="settings_break">Lunch break</string>
     <string name="settings_min_break">Minimum break</string>
-    <string name="settings_min_break_sub">A shorter break still counts as this long, even if not stamped. No break is due on days of up to 6 hours.</string>
+    <string name="settings_min_break_sub">A shorter break still counts as this long. One you don\'t stamp is deducted too, except on days of up to 6 hours.</string>
     <string name="settings_bank">Hour bank</string>
     <string name="settings_balance">Hour bank balance</string>
     <string name="settings_balance_sub">Edit it to match your company\'s balance</string>
@@ -356,7 +356,7 @@
     <string name="ob_work_title">Your schedule</string>
     <string name="ob_work_body">How many hours do you work per day, and how many at least?</string>
     <string name="ob_work_explainer">With %1$s a day and a %2$s minimum you can use up to %3$s a day from the hour bank.</string>
-    <string name="ob_break_explainer">A break shorter than %1$s still counts as %1$s. If you don\'t stamp the break, Stacco applies the minimum; no break is due on days of up to 6 hours.</string>
+    <string name="ob_break_explainer">A break shorter than %1$s still counts as %1$s. If you don\'t stamp the break, Stacco applies the minimum, except on days of up to 6 hours.</string>
     <string name="ob_bank_title">Your hour bank</string>
     <string name="ob_bank_body">How much do you have in your hour bank right now? And what are your company\'s rules?</string>
     <string name="ob_smart_title">Remote work</string>

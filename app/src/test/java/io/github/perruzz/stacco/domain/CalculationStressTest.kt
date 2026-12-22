@@ -153,7 +153,7 @@ class CalculationStressTest {
     // --- 2. Weekday hours, the minimum break and the six-hour rule, rounding --------------------
 
     @Test
-    fun `the lunch break is due only past six hours, whatever made the day shorter`() {
+    fun `the lunch break is due only past six hours, a stamped one counts at least the minimum on any day`() {
         val friday = d("2026-11-20")
         for (planned in t(1)..t(10) step 15) {
             val work = WorkSettings(dailyByDay = mapOf(5 to planned), minBreakMinutes = 45)
@@ -164,22 +164,80 @@ class CalculationStressTest {
                 val label = "planned $planned, permit $leave"
                 assertEquals(label, max(0, planned - leave), required)
                 assertEquals(label, max(0, planned - 60 - leave), calendar.minimum(friday))
-                assertEquals(label, if (required in 1..6 * h) 0 else 45, calendar.breakRules(friday).min)
+                val due = if (required in 1..6 * h) 0 else 45
+                assertEquals(label, due, calendar.breakRules(friday).unstamped)
+                assertEquals(label, due > 0, calendar.expectsBreak(friday))
                 if (required == 0) continue
-                val presence = required + calendar.breakRules(friday).min
+                val presence = required + due
                 // Worked exactly, five minutes short, twenty minutes over: with a permit or without.
                 assertEquals(label, 0, day(DayRecord(entry = t(8), exit = t(8) + presence)).delta(friday))
                 assertEquals(label, -5, day(DayRecord(entry = t(8), exit = t(8) + presence - 5)).delta(friday))
                 assertEquals(label, 20, day(DayRecord(entry = t(8), exit = t(8) + presence + 20)).delta(friday))
-                // A shorter break stamped still counts as the minimum; a longer one as it is.
-                if (calendar.breakRules(friday).min > 0) {
-                    val short = DayRecord(entry = t(8), breakOut = t(12), breakIn = t(12, 10), exit = t(8) + presence)
-                    assertEquals(label, 0, day(short).delta(friday))
-                    val long = DayRecord(entry = t(8), breakOut = t(12), breakIn = t(13), exit = t(8) + presence)
-                    assertEquals(label, -15, day(long).delta(friday))
+                // A shorter break stamped counts as the minimum, a longer one as it is, however short
+                // the day: the exit expected while the day runs is the one that leaves the bank even.
+                fun exit(record: DayRecord, now: Int) = DayCalculator
+                    .project(record, calendar.breakRules(friday), required, calendar.minimum(friday), bankBefore = 0, now = now).standardExit
+                val onBreak = DayRecord(entry = t(8), breakOut = t(8, 5))
+                val stamps = listOf(
+                    DayRecord(entry = t(8)) to due,
+                    onBreak.copy(breakIn = t(8, 15)) to 45,
+                    onBreak.copy(breakIn = t(8, 50)) to 45,
+                    onBreak.copy(breakIn = t(9, 5)) to 60,
+                )
+                for ((record, pause) in stamps) {
+                    val expected = t(8) + required + pause
+                    assertEquals("$label, break $pause", expected, exit(record, now = t(9, 5)))
+                    assertEquals("$label, break $pause", 0, day(record.copy(exit = expected)).delta(friday))
+                    assertEquals("$label, break $pause", 3, day(record.copy(exit = expected + 3)).delta(friday))
                 }
+                assertEquals(label, t(8) + required + 45, exit(onBreak, now = t(8, 10)))
+                assertEquals(label, t(8) + required + 55, exit(onBreak, now = t(9)))
             }
         }
+    }
+
+    @Test
+    fun `a stamped break counts at least the minimum on a day a permit brings to six hours`() {
+        // 8h with 2h of permit. In at 8:17, lunch 12:25-12:52 (27m), out at 14:50: 6h33 on site.
+        val monday = d("2026-11-16")
+        val day = DayRecord(entry = t(8, 17), breakOut = t(12, 25), breakIn = t(12, 52), exit = t(14, 50), leaveMinutes = 2 * h)
+        val data = StaccoData(work = WorkSettings(minBreakMinutes = 30), days = mapOf(monday.toString() to day))
+        val calendar = WorkCalendar.from(data)
+        assertEquals(6 * h, calendar.required(monday))
+        val pause = DayCalculator.breakInfo(day, calendar.breakRules(monday), calendar.required(monday), now = null)
+        assertEquals(BreakInfo(actual = 27, deducted = 30, assumed = false, ongoing = false, shortfall = 3), pause)
+        // The same figures in the calendar, in the bank and on Today.
+        assertEquals(DayResult(worked = 6 * h + 3, required = 6 * h, delta = 3), calendar.result(monday))
+        assertEquals(3, BankCalculator.compute(data, monday).balance)
+        val today = Engine.snapshot(data, LocalDateTime.of(2026, 11, 16, 15, 0)).projection
+        assertEquals(pause, today.breakInfo)
+        assertEquals(DayResult(worked = 6 * h + 3, required = 6 * h, delta = 3), today.result)
+    }
+
+    @Test
+    fun `the exit of a day a permit brings to six hours moves once a break is stamped`() {
+        fun today(record: DayRecord, hour: Int, minute: Int) = Engine.snapshot(
+            StaccoData(work = WorkSettings(minBreakMinutes = 30), days = mapOf("2026-11-16" to record.copy(leaveMinutes = 2 * h))),
+            LocalDateTime.of(2026, 11, 16, hour, minute),
+        )
+        // No break stamped: none is due on the six hours left.
+        val morning = DayRecord(entry = t(8, 17))
+        assertEquals(t(14, 17), today(morning, 12, 0).targetExit)
+        assertEquals(StampSlot.EXIT, today(morning, 12, 0).nextSlot)
+        // On break: 30 minutes will count in any case, so the exit does not move until they are over.
+        val lunch = morning.copy(breakOut = t(12, 25))
+        assertEquals(t(14, 47), today(lunch, 12, 26).targetExit)
+        assertEquals(t(14, 47), today(lunch, 12, 55).targetExit)
+        assertEquals(t(14, 50), today(lunch, 12, 58).targetExit)
+        assertEquals(t(12, 55), today(lunch, 12, 40).projection.earliestReturn)
+        // Back after 27 minutes, or after 45: the minimum, or the real break.
+        val back = lunch.copy(breakIn = t(12, 52))
+        assertEquals(t(14, 47), today(back, 13, 0).targetExit)
+        assertEquals(3, today(back, 13, 0).projection.breakInfo.shortfall)
+        assertEquals(t(15, 2), today(lunch.copy(breakIn = t(13, 10)), 13, 30).targetExit)
+        // Leaving at that time leaves the bank even; without a break, at 14:17, too.
+        assertEquals(0, today(back.copy(exit = t(14, 47)), 15, 0).projection.result?.delta)
+        assertEquals(0, today(morning.copy(exit = t(14, 17)), 15, 0).projection.result?.delta)
     }
 
     @Test
@@ -267,7 +325,7 @@ class CalculationStressTest {
             // cost; with a permit alone what is beyond goes to the bank, and on a day off, where
             // whatever was left behind holds nothing back, all of it does.
             val required = calendar.required(date)
-            val worked = h - if (required > 0) calendar.breakRules(date).min else 0
+            val worked = h - if (required > 0) calendar.breakRules(date).unstamped else 0
             val expected = if (held > 0) min(0, worked - required) else worked - required
             assertEquals(label, if (day == 0) h else expected, calendar.delta(date))
         }
