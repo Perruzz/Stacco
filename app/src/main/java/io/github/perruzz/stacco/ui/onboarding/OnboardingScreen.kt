@@ -1,5 +1,6 @@
 package io.github.perruzz.stacco.ui.onboarding
 
+import io.github.perruzz.stacco.ui.components.Segments
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -10,13 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -52,7 +47,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
@@ -63,7 +57,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.AlarmOn
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.DateRange
@@ -91,9 +84,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -113,7 +103,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -156,18 +145,15 @@ import io.github.perruzz.stacco.ui.bank.VacationAnnualDialog
 import io.github.perruzz.stacco.ui.bank.VacationAvailableDialog
 import io.github.perruzz.stacco.ui.bank.vacationDays
 import io.github.perruzz.stacco.ui.bank.vacationHours
-import io.github.perruzz.stacco.ui.components.AuroraBackground
-import io.github.perruzz.stacco.ui.components.ConfettiBurst
+import io.github.perruzz.stacco.ui.components.LeafBurst
+import io.github.perruzz.stacco.ui.components.ProvideAmbientClock
+import io.github.perruzz.stacco.ui.components.SkyBackground
 import io.github.perruzz.stacco.ui.components.DayOfYearPickerDialog
 import io.github.perruzz.stacco.ui.components.DurationPickerDialog
 import io.github.perruzz.stacco.ui.components.IconBubble
 import io.github.perruzz.stacco.ui.components.MorphBadge
-import io.github.perruzz.stacco.ui.components.SegmentLabel
-import io.github.perruzz.stacco.ui.components.SegmentPadding
-import io.github.perruzz.stacco.ui.components.SegmentRowModifier
 import io.github.perruzz.stacco.ui.components.StaccoCard
 import io.github.perruzz.stacco.ui.components.bouncyClickable
-import io.github.perruzz.stacco.ui.components.sweepCenter
 import io.github.perruzz.stacco.ui.oncall.OnCallIcon
 import io.github.perruzz.stacco.ui.oncall.OnCallRules
 import io.github.perruzz.stacco.ui.settings.HolidaySection
@@ -187,6 +173,7 @@ import io.github.perruzz.stacco.ui.settings.openExactAlarmSettings
 import io.github.perruzz.stacco.ui.settings.scheduleSummary
 import io.github.perruzz.stacco.ui.settings.weekHoursSummary
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
+import io.github.perruzz.stacco.ui.theme.SunTimes
 import io.github.perruzz.stacco.ui.theme.deltaColor
 import io.github.perruzz.stacco.ui.today.Appear
 import io.github.perruzz.stacco.ui.today.icon
@@ -195,6 +182,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
+import io.github.perruzz.stacco.ui.components.DialogFor
+import io.github.perruzz.stacco.ui.components.StaccoMark
+import io.github.perruzz.stacco.ui.components.rememberAmbientTime
+import io.github.perruzz.stacco.ui.settings.ShiftEdit
+import io.github.perruzz.stacco.ui.theme.Motion
+import io.github.perruzz.stacco.ui.today.Scene
+import io.github.perruzz.stacco.ui.today.ScenePorthole
+import io.github.perruzz.stacco.ui.Landing
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import java.time.DayOfWeek
 
 internal enum class Step { WELCOME, NAME, MODE, HOURS, DAYS, RULES, SHIFTS, BANK, VACATION, SMART, ON_CALL, NOTIFY, DONE }
@@ -319,8 +321,9 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
     BackHandler(enabled = page > 0) { page-- }
     LaunchedEffect(step) { if (step == Step.DONE) confetti++ }
 
+    ProvideAmbientClock {
     Box(Modifier.fillMaxSize()) {
-        AuroraBackground(intensity = 1.3f)
+        OnboardingSky(page, steps.size)
         Column(
             Modifier
                 .fillMaxSize()
@@ -345,7 +348,7 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                ProgressDots(count = steps.size, current = page)
+                SunPath(count = steps.size, current = page)
                 Spacer(Modifier.weight(1f))
                 Spacer(Modifier.size(48.dp))
             }
@@ -483,7 +486,7 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                                     Spacer(Modifier.height(16.dp))
                                 }
                                 StaccoCard {
-                                    RoundingSection(draft.work.rounding) { rules -> draft = draft.copy(work = draft.work.copy(rounding = rules)) }
+                                    RoundingSection(draft.work.rounding, titled = !shifts) { rules -> draft = draft.copy(work = draft.work.copy(rounding = rules)) }
                                 }
                             }
                         }
@@ -534,7 +537,7 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                             val annual = draft.vacation.annualMinutes
                             val dayMinutes = VacationCalculator.typicalDay(draft.work)
                             val tint = StaccoTheme.colors.vacation
-                            Page(DayType.VACATION.icon, titleOf(shown, mode), R.string.ob_vacation_body) {
+                            Page(DayType.VACATION.icon, titleOf(shown, mode), R.string.ob_vacation_body, scene = Scene.SEA) {
                                 StaccoCard {
                                     SettingRow(
                                         icon = DayType.VACATION.icon,
@@ -569,7 +572,7 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                                 Explainer(stringResource(R.string.ob_vacation_explainer))
                             }
                         }
-                        Step.SMART -> Page(Icons.Rounded.Home, titleOf(shown, mode), R.string.ob_smart_body) {
+                        Step.SMART -> Page(Icons.Rounded.Home, titleOf(shown, mode), R.string.ob_smart_body, scene = Scene.HOME) {
                             StaccoCard {
                                 StepperRow(
                                     icon = Icons.Rounded.Home,
@@ -679,11 +682,11 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                             else -> next()
                         }
                     },
-                    shape = RoundedCornerShape(26.dp),
+                    shape = RoundedCornerShape(30.dp),
                     colors = ButtonDefaults.buttonColors(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(58.dp)
+                        .height(60.dp)
                         .animateContentSize(),
                 ) {
                     Text(
@@ -742,12 +745,13 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                 }
             }
         }
-        ConfettiBurst(trigger = confetti)
+        LeafBurst(trigger = confetti)
+    }
     }
 
-    if (addingShift || editingShift != null) {
+    DialogFor(if (addingShift || editingShift != null) ShiftEdit(editingShift) else null) { edit ->
         OnboardingShiftEditor(
-            initial = editingShift,
+            initial = edit.shift,
             shifts = draft.work.shifts,
             onDismiss = {
                 addingShift = false
@@ -761,7 +765,7 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
         )
     }
 
-    when (picker) {
+    DialogFor(picker) { which -> when (which) {
         Picker.WEEK -> WeekHoursDialog(
             work = draft.work,
             onDismiss = { picker = null },
@@ -806,10 +810,9 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                 picker = null
             },
         )
-        null -> Unit
-    }
+    } }
 
-    editing?.let { field ->
+    DialogFor(editing) { field ->
         val work = draft.work
         val (title, initial, max) = when (field) {
             Field.DAILY -> Triple(R.string.settings_daily, work.dailyMinutes, 16)
@@ -859,6 +862,15 @@ private fun OnboardingShiftEditor(
     )
 }
 
+/** The setup is a morning: it starts before dawn and ends in full light, a little brighter at every page. */
+@Composable
+private fun OnboardingSky(page: Int, pages: Int) {
+    val sun = remember { SunTimes(6.5f, 19.5f) }
+    val hour = animateFloatAsState(6.1f + 6f * page / (pages - 1).coerceAtLeast(1), spring(dampingRatio = 1f, stiffness = 40f), label = "setup-hour")
+    val pan = animateFloatAsState(page * 0.35f, spring(dampingRatio = 0.95f, stiffness = 90f), label = "setup-pan")
+    SkyBackground(hour = { hour.value }, sun = sun, reach = { 0.94f }, hills = { 1f }, pan = { pan.value })
+}
+
 /** Fixed hours or shifts: two big cards. */
 @Composable
 private fun ModeChoice(mode: WorkMode, onSelect: (WorkMode) -> Unit) {
@@ -890,11 +902,9 @@ private fun ChoiceCard(
     onClick: () -> Unit,
     tint: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val border by animateColorAsState(if (selected) tint else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), label = "choice-border")
-    val background by animateColorAsState(
-        if (selected) tint.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
-        label = "choice-bg",
-    )
+    val card = StaccoTheme.colors.card
+    val border by animateColorAsState(if (selected) tint else tint.copy(alpha = 0f), label = "choice-border")
+    val background by animateColorAsState(if (selected) tint.copy(alpha = 0.12f).compositeOver(card) else card, label = "choice-bg")
     val scale by animateFloatAsState(if (selected) 1.02f else 1f, spring(dampingRatio = 0.5f, stiffness = 400f), label = "choice-scale")
     Row(
         Modifier
@@ -903,9 +913,9 @@ private fun ChoiceCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(background)
-            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(24.dp))
+            .border(2.dp, border, RoundedCornerShape(28.dp))
             .bouncyClickable(pressed = 0.97f, role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(18.dp),
@@ -926,18 +936,7 @@ private fun ChoiceCard(
 /** Two exclusive options side by side; with large fonts their labels go on two lines, never cut. */
 @Composable
 private fun TwoChoices(first: String, second: String, firstSelected: Boolean, onSelect: (first: Boolean) -> Unit) {
-    SingleChoiceSegmentedButtonRow(SegmentRowModifier) {
-        listOf(first to true, second to false).forEachIndexed { index, (label, isFirst) ->
-            SegmentedButton(
-                selected = firstSelected == isFirst,
-                onClick = { onSelect(isFirst) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2),
-                modifier = Modifier.fillMaxHeight(),
-                contentPadding = SegmentPadding,
-                icon = {},
-            ) { SegmentLabel(label) }
-        }
-    }
+    Segments(options = listOf(true, false), selected = firstSelected, onSelect = onSelect) { if (it) first else second }
 }
 
 /** A permission the app works better with: its state, and the button that asks for it. */
@@ -972,44 +971,61 @@ private fun PermissionRow(
     )
 }
 
+/** How far the setup is: the sun on its way from the first page to the last. */
 @Composable
-private fun ProgressDots(count: Int, current: Int) {
+private fun SunPath(count: Int, current: Int) {
     val description = stringResource(R.string.a11y_step, current + 1, count)
-    Row(
+    val share = animateFloatAsState(current / (count - 1f).coerceAtLeast(1f), spring(dampingRatio = 0.72f, stiffness = 180f), label = "sun-path")
+    val c = StaccoTheme.colors
+    val trail = MaterialTheme.colorScheme.primary
+    Canvas(
         Modifier
-            .animateContentSize()
+            .width(168.dp)
+            .height(28.dp)
             .clearAndSetSemantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(count) { i ->
-            val width by animateDpAsState(if (i == current) 26.dp else 8.dp, spring(dampingRatio = 0.6f, stiffness = 400f), label = "dot-w")
-            val color by animateColorAsState(
-                if (i <= current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                label = "dot-c",
-            )
-            Box(
-                Modifier
-                    .height(8.dp)
-                    .width(width)
-                    .clip(CircleShape)
-                    .background(color),
-            )
+        // A shallow arc over the horizon.
+        val sun = 6.5.dp.toPx()
+        val left = sun
+        val w = size.width - 2 * sun
+        val base = size.height - sun
+        val rise = size.height - 2.4f * sun
+        fun at(u: Float) = Offset(left + w * u, base - rise * 4f * u * (1f - u))
+        fun arc(to: Float) = Path().apply {
+            moveTo(at(0f).x, at(0f).y)
+            var u = 0f
+            while (u < to) {
+                u = (u + 0.03f).coerceAtMost(to)
+                lineTo(at(u).x, at(u).y)
+            }
         }
+        val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val here = share.value.coerceIn(0f, 1f)
+        drawPath(arc(1f), c.groove, style = stroke)
+        if (here > 0.001f) drawPath(arc(here), trail, style = stroke)
+        val spot = at(here)
+        drawCircle(Brush.radialGradient(listOf(c.sun.copy(alpha = 0.7f), c.sun.copy(alpha = 0f)), center = spot, radius = sun * 2.2f), radius = sun * 2.2f, center = spot)
+        drawCircle(c.sun, radius = sun, center = spot)
     }
 }
 
+/** A page of the setup: a picture (a place, or an icon that never keeps still), the question and its answers. */
 @Composable
-private fun Page(icon: ImageVector, title: Int, body: Int, content: @Composable () -> Unit) {
-    // In landscape (or on short screens) a smaller badge leaves room for the title and the choices.
+private fun Page(icon: ImageVector, title: Int, body: Int, scene: Scene? = null, content: @Composable () -> Unit) {
+    // In landscape (or on short screens) a smaller picture leaves room for the title and the choices.
     val compact = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 560.dp
-    Spacer(Modifier.height(if (compact) 4.dp else 24.dp))
-    MorphBadge(
-        icon = icon,
-        colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary),
-        size = if (compact) 64.dp else 128.dp,
-    )
-    Spacer(Modifier.height(if (compact) 12.dp else 28.dp))
+    Spacer(Modifier.height(if (compact) 4.dp else 18.dp))
+    if (scene != null) {
+        ScenePorthole(scene, hour = 9.5f, sun = remember { SunTimes(6.5f, 19.5f) }, modifier = Modifier.size(if (compact) 72.dp else 148.dp))
+    } else {
+        MorphBadge(
+            icon = icon,
+            colors = listOf(StaccoTheme.colors.workFace.lit, StaccoTheme.colors.workFace.shade),
+            iconTint = StaccoTheme.colors.workFace.ink,
+            size = if (compact) 64.dp else 116.dp,
+        )
+    }
+    Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
     Text(stringResource(title), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
     Spacer(Modifier.height(10.dp))
     Text(
@@ -1027,8 +1043,8 @@ private fun Explainer(text: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f))
             .padding(16.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -1041,20 +1057,7 @@ private fun Explainer(text: String) {
 @Composable
 private fun ExpiryChips(selected: ExpiryPeriod, onSelect: (ExpiryPeriod) -> Unit) {
     val options = listOf(ExpiryPeriod.NEVER, ExpiryPeriod.MONTHLY, ExpiryPeriod.QUARTERLY, ExpiryPeriod.SEMIANNUAL, ExpiryPeriod.ANNUAL)
-    SingleChoiceSegmentedButtonRow(SegmentRowModifier) {
-        options.forEachIndexed { index, period ->
-            SegmentedButton(
-                selected = selected == period,
-                onClick = { onSelect(period) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                modifier = Modifier.fillMaxHeight(),
-                contentPadding = SegmentPadding,
-                icon = {},
-            ) {
-                SegmentLabel(stringResource(period.shortLabel), MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
+    Segments(options = options, selected = selected, onSelect = onSelect, style = MaterialTheme.typography.labelMedium) { stringResource(it.shortLabel) }
 }
 
 private val ExpiryPeriod.shortLabel: Int
@@ -1067,79 +1070,46 @@ private val ExpiryPeriod.shortLabel: Int
         else -> label
     }
 
-/** The welcome hero: the Stacco ring drawing itself, with a leaf sprouting at the end. */
+/** The welcome: the mark of Stacco draws itself in the light before dawn, and its leaf comes out. */
 @Composable
 private fun WelcomePage() {
-    val draw = remember { Animatable(0f) }
-    val leaf = remember { Animatable(0f) }
+    // The first time the mark has just drawn itself on the splash screen, and only lands here; coming
+    // back to this page it draws itself again.
+    val landing = rememberSaveable { mutableStateOf(true) }
+    val first = remember { landing.value.also { landing.value = false } }
+    val draw = remember { Animatable(if (first) 1f else 0f) }
+    val leaf = remember { Animatable(if (first) 1f else 0f) }
     val text = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        draw.animateTo(1f, tween(1300, easing = FastOutSlowInEasing))
-        leaf.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f))
+        draw.animateTo(1f, tween(1500, easing = Motion.Travel))
+        leaf.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 220f))
     }
     LaunchedEffect(Unit) {
-        delay(500)
-        text.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+        delay(600)
+        text.animateTo(1f, tween(1000, easing = Motion.Arrive))
     }
-    val float = rememberInfiniteTransition(label = "float")
-    val bob by float.animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "bob")
-    val primary = MaterialTheme.colorScheme.primary
-    val tertiary = MaterialTheme.colorScheme.tertiary
-    val leafColor = StaccoTheme.colors.positive
+    val time = rememberAmbientTime()
+    val sun = StaccoTheme.colors.sun
+    val dark = StaccoTheme.dark
 
-    Spacer(Modifier.height(40.dp))
-    Box(
+    Spacer(Modifier.height(36.dp))
+    StaccoMark(
         Modifier
-            .size(220.dp)
-            .graphicsLayer { translationY = kotlin.math.sin(bob * 2 * Math.PI).toFloat() * 8.dp.toPx() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(200.dp)) {
-            val stroke = size.minDimension * 0.09f
-            val r = size.minDimension / 2f - stroke
-            val c = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(primary.copy(alpha = 0.10f), radius = r + stroke * 1.4f, center = c)
-            rotate(-90f, c) {
-                drawArc(
-                    brush = androidx.compose.ui.graphics.Brush.sweepGradient(listOf(primary, tertiary, primary), sweepCenter(c)),
-                    startAngle = 0f,
-                    sweepAngle = 300f * draw.value,
-                    useCenter = false,
-                    topLeft = Offset(c.x - r, c.y - r),
-                    size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
-                    style = Stroke(width = stroke, cap = StrokeCap.Round),
-                )
+            .size(236.dp)
+            .onGloballyPositioned { place ->
+                val box = place.boundsInRoot()
+                Landing.ring = Landing.Ring(box.center, radius = box.width * 21f / 54f)
             }
-            // Leaf in the gap, sprouting outwards at ~10 o'clock.
-            val angle = Math.toRadians(-120.0)
-            val base = Offset(c.x + (r * kotlin.math.cos(angle)).toFloat(), c.y + (r * kotlin.math.sin(angle)).toFloat())
-            val scale = leaf.value
-            if (scale > 0f) {
-                val dir = Offset(kotlin.math.cos(angle).toFloat(), kotlin.math.sin(angle).toFloat())
-                val len = r * 0.55f * scale
-                val tip = base + dir * len
-                val normal = Offset(-dir.y, dir.x)
-                val mid = base + dir * (len / 2f)
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(base.x, base.y)
-                    quadraticTo((mid + normal * len * 0.45f).x, (mid + normal * len * 0.45f).y, tip.x, tip.y)
-                    quadraticTo((mid - normal * len * 0.45f).x, (mid - normal * len * 0.45f).y, base.x, base.y)
-                    close()
-                }
-                drawPath(path, leafColor)
-            }
-            // Clock hand
-            val handAngle = Math.toRadians(-90.0 + 300.0 * draw.value)
-            drawLine(
-                primary,
-                c,
-                Offset(c.x + (r * 0.45f * kotlin.math.cos(handAngle)).toFloat(), c.y + (r * 0.45f * kotlin.math.sin(handAngle)).toFloat()),
-                strokeWidth = stroke * 0.6f,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(primary, radius = stroke * 0.55f, center = c)
-        }
-    }
+            .drawBehind {
+                // First light behind the ring.
+                val glow = size.minDimension * (0.62f + 0.02f * kotlin.math.sin(time.value * 0.9f))
+                drawCircle(Brush.radialGradient(listOf(sun.copy(alpha = (if (dark) 0.22f else 0.55f) * draw.value), sun.copy(alpha = 0f)), radius = glow), radius = glow)
+            },
+        drawn = { draw.value },
+        leaf = { leaf.value },
+        // The leaf moves in a breath of wind.
+        sway = { 5f * kotlin.math.sin(time.value * 1.1f) * leaf.value },
+    )
     Spacer(Modifier.height(24.dp))
     Column(
         Modifier.graphicsLayer {
@@ -1180,13 +1150,14 @@ private fun WelcomePage() {
 @Composable
 private fun DonePage(name: String, draft: StaccoData, balance: Int, vacationLeft: Int?) {
     Spacer(Modifier.height(32.dp))
-    MorphBadge(
-        icon = Icons.Rounded.Celebration,
-        colors = listOf(MaterialTheme.colorScheme.primary, StaccoTheme.colors.gold),
-        size = 128.dp,
-        periodMillis = 1600,
-    )
-    Spacer(Modifier.height(28.dp))
+    val drawn = remember { Animatable(0f) }
+    val leaf = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        drawn.animateTo(1f, tween(1000, easing = Motion.Travel))
+        leaf.animateTo(1f, Motion.bouncy())
+    }
+    StaccoMark(Modifier.size(150.dp), drawn = { drawn.value }, leaf = { leaf.value })
+    Spacer(Modifier.height(20.dp))
     Text(
         if (name.isBlank()) stringResource(R.string.ob_done_title) else stringResource(R.string.ob_done_title_name, name.trim()),
         style = MaterialTheme.typography.headlineLarge,

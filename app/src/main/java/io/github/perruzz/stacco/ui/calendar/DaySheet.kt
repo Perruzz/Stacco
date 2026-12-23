@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,8 +61,8 @@ import io.github.perruzz.stacco.domain.WorkCalendar
 import io.github.perruzz.stacco.ui.MainViewModel
 import io.github.perruzz.stacco.ui.bank.vacationHours
 import io.github.perruzz.stacco.ui.components.ConfirmDialog
+import io.github.perruzz.stacco.ui.components.DialogFor
 import io.github.perruzz.stacco.ui.components.DurationPickerDialog
-import io.github.perruzz.stacco.ui.components.Pill
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.SectionLabel
 import io.github.perruzz.stacco.ui.components.SheetColumn
@@ -70,7 +71,6 @@ import io.github.perruzz.stacco.ui.components.TimePickerDialog
 import io.github.perruzz.stacco.ui.components.bouncyClickable
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import io.github.perruzz.stacco.ui.theme.deltaColor
-import io.github.perruzz.stacco.ui.theme.shiftContainer
 import io.github.perruzz.stacco.ui.today.DayTypeSelector
 import io.github.perruzz.stacco.ui.today.Hint
 import io.github.perruzz.stacco.ui.today.ShiftSelector
@@ -78,7 +78,14 @@ import io.github.perruzz.stacco.ui.today.StampTimeline
 import io.github.perruzz.stacco.ui.today.icon
 import io.github.perruzz.stacco.ui.today.label
 import io.github.perruzz.stacco.ui.util.Fmt
+import io.github.perruzz.stacco.ui.components.DayRing
+import io.github.perruzz.stacco.ui.components.RingHead
+import io.github.perruzz.stacco.ui.theme.container
+import io.github.perruzz.stacco.ui.theme.lighter
+import io.github.perruzz.stacco.ui.theme.shiftColor
+import io.github.perruzz.stacco.ui.theme.tint
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
@@ -103,6 +110,7 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
         if (data.vacation.tracked) VacationCalculator.balance(data, LocalDate.now()).remaining else null
     }
 
+    val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<StampSlot?>(null) }
     var editingLeave by remember { mutableStateOf(false) }
     var editingRecovery by remember { mutableStateOf(false) }
@@ -128,6 +136,24 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val share = when {
+                    result != null && result.required > 0 -> (result.worked.toFloat() / result.required).coerceIn(0f, 1f)
+                    result != null -> 1f
+                    else -> 0f
+                }
+                val tone = if (shift != null && type == DayType.OFFICE) shiftColor(shift.color) else type.tint()
+                // The same ring as its cell on the calendar.
+                DayRing(
+                    progress = share,
+                    colors = listOf(tone, tone.lighter(0.18f)),
+                    trackColor = if (type == DayType.OFFICE || type == null) StaccoTheme.colors.groove else type.container(),
+                    thickness = 5.dp,
+                    inset = 4.dp,
+                    flowing = false,
+                    head = RingHead.NONE,
+                    modifier = Modifier.size(66.dp),
+                ) { Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.headlineMedium) }
+                Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(Fmt.longDate(date), style = MaterialTheme.typography.headlineSmall)
                     val relative = when (date) {
@@ -136,98 +162,109 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
                         today.plusDays(1) -> stringResource(R.string.relative_tomorrow)
                         else -> null
                     }
-                    val subtitle = listOfNotNull(relative, holiday?.let { stringResource(it.label) }).joinToString(" · ")
-                    if (subtitle.isNotEmpty()) {
-                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (shift != null && type == DayType.OFFICE) {
-                    Pill(shift.name, icon = DayType.OFFICE.icon, color = shiftContainer(shift.color), contentColor = MaterialTheme.colorScheme.onSurface)
-                } else {
-                    Pill(stringResource(type.label), icon = type.icon)
-                }
-            }
-
-            if (calendar.isShiftDay(date) && data.work.shifts.isNotEmpty()) {
-                SectionLabel(stringResource(R.string.day_shift))
-                ShiftSelector(
-                    shifts = data.work.shifts,
-                    selected = record.shiftId,
-                    onSelect = { viewModel.setShift(date, it) },
-                )
-            }
-
-            SectionLabel(stringResource(R.string.day_type))
-            DayTypeSelector(
-                selected = record.type,
-                effective = if (record.type == null) type else null,
-                smartBadge = "$smartUsed/${data.smart.allowance}",
-                vacationBadge = vacationLeft?.let { vacationHours(it) },
-                onSelect = { viewModel.setDayType(date, it) },
-            )
-            AnimatedVisibility(record.type == DayType.SMART && smartUsed > data.smart.allowance) {
-                Hint(
-                    icon = Icons.Rounded.Warning,
-                    text = stringResource(R.string.day_smart_over, smartUsed, data.smart.allowance),
-                    color = StaccoTheme.colors.negative,
-                )
-            }
-
-            AnimatedVisibility(
-                visible = type == DayType.OFFICE || record.hasStamps,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionLabel(stringResource(R.string.section_stamps))
-                    StampTimeline(
-                        record = record,
-                        next = if (date >= today.minusDays(1)) record.nextSlot(calendar.expectsBreak(date)) else null,
-                        breakInfo = if (record.entry != null) breakInfo else null,
-                        worked = result?.worked,
-                        onEdit = { editing = it },
-                        showBreak = calendar.expectsBreak(date),
-                        counted = calendar.counted(date),
+                    val kind = if (shift != null && type == DayType.OFFICE) shift.name else stringResource(type.label)
+                    Text(
+                        listOfNotNull(relative, kind, holiday?.let { stringResource(it.label) }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (issues.isNotEmpty()) {
-                        Hint(
-                            icon = Icons.Rounded.Warning,
-                            text = stringResource(if (DayIssue.BREAK_NOT_CLOSED in issues) R.string.calc_issue_break else R.string.calc_issue_order),
-                            color = MaterialTheme.colorScheme.error,
+                }
+            }
+
+            // A day already stamped is opened for its times, one still empty to say what it is.
+            val kind: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (calendar.isShiftDay(date) && data.work.shifts.isNotEmpty()) {
+                        SectionLabel(stringResource(R.string.day_shift))
+                        ShiftSelector(
+                            shifts = data.work.shifts,
+                            selected = record.shiftId,
+                            onSelect = { viewModel.setShift(date, it) },
                         )
                     }
-                    if (result != null) {
-                        // Three in a row; with large fonts on a narrow phone one goes below ("8h 10r" otherwise).
-                        AdaptiveRow {
-                            SheetStat(stringResource(R.string.day_worked), Fmt.duration(result.worked), MaterialTheme.colorScheme.primary)
-                            SheetStat(stringResource(R.string.day_break), Fmt.duration(breakInfo.deducted), StaccoTheme.colors.lunch)
-                            SheetStat(stringResource(R.string.day_bank), Fmt.duration(result.delta, signed = true), deltaColor(result.delta))
-                        }
-                    }
-                    if (calendar.isScheduled(date)) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .bouncyClickable { editingLeave = true }
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Rounded.EventBusy, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.day_leave), style = MaterialTheme.typography.titleSmall)
-                                Text(stringResource(R.string.day_leave_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(
-                                if (permit > 0) Fmt.duration(permit) else "—",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        if (onCallOn) RecoveryRow(OnCall.recoveryHeld(calendar, date), onClick = { editingRecovery = true })
+
+                    SectionLabel(stringResource(R.string.day_type))
+                    DayTypeSelector(
+                        selected = record.type,
+                        effective = if (record.type == null) type else null,
+                        smartBadge = "$smartUsed/${data.smart.allowance}",
+                        vacationBadge = vacationLeft?.let { vacationHours(it) },
+                        onSelect = { viewModel.setDayType(date, it) },
+                    )
+                    AnimatedVisibility(record.type == DayType.SMART && smartUsed > data.smart.allowance) {
+                        Hint(
+                            icon = Icons.Rounded.Warning,
+                            text = stringResource(R.string.day_smart_over, smartUsed, data.smart.allowance),
+                            color = StaccoTheme.colors.negative,
+                        )
                     }
                 }
+            }
+            val stamps: @Composable () -> Unit = {
+                AnimatedVisibility(
+                    visible = type == DayType.OFFICE || record.hasStamps,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionLabel(stringResource(R.string.section_stamps))
+                        StampTimeline(
+                            record = record,
+                            next = if (date >= today.minusDays(1)) record.nextSlot(calendar.expectsBreak(date)) else null,
+                            breakInfo = if (record.entry != null) breakInfo else null,
+                            worked = result?.worked,
+                            onEdit = { editing = it },
+                            showBreak = calendar.expectsBreak(date),
+                            counted = calendar.counted(date),
+                        )
+                        if (issues.isNotEmpty()) {
+                            Hint(
+                                icon = Icons.Rounded.Warning,
+                                text = stringResource(if (DayIssue.BREAK_NOT_CLOSED in issues) R.string.calc_issue_break else R.string.calc_issue_order),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        if (result != null) {
+                            // Three in a row; with large fonts on a narrow phone one goes below ("8h 10r" otherwise).
+                            AdaptiveRow {
+                                SheetStat(stringResource(R.string.day_worked), Fmt.duration(result.worked), MaterialTheme.colorScheme.primary)
+                                SheetStat(stringResource(R.string.day_break), Fmt.duration(breakInfo.deducted), StaccoTheme.colors.lunch)
+                                SheetStat(stringResource(R.string.day_bank), Fmt.duration(result.delta, signed = true), deltaColor(result.delta))
+                            }
+                        }
+                        if (calendar.isScheduled(date)) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .bouncyClickable { editingLeave = true }
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Rounded.EventBusy, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.day_leave), style = MaterialTheme.typography.titleSmall)
+                                    Text(stringResource(R.string.day_leave_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(
+                                    if (permit > 0) Fmt.duration(permit) else "—",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
+                            if (onCallOn) RecoveryRow(OnCall.recoveryHeld(calendar, date), onClick = { editingRecovery = true })
+                        }
+                    }
+                }
+            }
+            val stampedFirst = remember(date) { record.hasStamps }
+            if (stampedFirst) {
+                stamps()
+                kind()
+            } else {
+                kind()
+                stamps()
             }
             if (type == null && !record.hasStamps) {
                 Hint(icon = Icons.Rounded.Info, text = stringResource(R.string.day_rest_hint))
@@ -262,7 +299,7 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
         }
     }
 
-    editing?.let { slot ->
+    DialogFor(editing) { slot ->
         val current = record[slot]
         TimePickerDialog(
             title = stringResource(slot.label),
@@ -291,7 +328,7 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
         )
     }
 
-    if (editingLeave) {
+    DialogFor(editingLeave) {
         DurationPickerDialog(
             title = stringResource(R.string.day_leave),
             subtitle = stringResource(R.string.day_leave_sub),
@@ -306,7 +343,7 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
         )
     }
 
-    if (editingRecovery) {
+    DialogFor(editingRecovery) {
         val room = remember(data) { OnCall.recoveryRoom(calendar, date) }
         val available = remember(data) { RecoveryCalculator.availableOn(data, date) }
         RecoveryDialog(
@@ -321,7 +358,7 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
         )
     }
 
-    if (confirmClear) {
+    DialogFor(confirmClear) {
         ConfirmDialog(
             title = stringResource(R.string.day_clear_title),
             // Clearing a day also removes its on-call duty: say so when there is some.
@@ -335,7 +372,7 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
             onConfirm = {
                 viewModel.clearDay(date)
                 confirmClear = false
-                onDismiss()
+                scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
             },
         )
     }

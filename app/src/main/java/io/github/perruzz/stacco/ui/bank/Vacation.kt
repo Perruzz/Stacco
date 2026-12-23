@@ -2,8 +2,6 @@ package io.github.perruzz.stacco.ui.bank
 
 import io.github.perruzz.stacco.ui.components.AdaptiveRow
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -21,7 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -31,14 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -85,7 +81,7 @@ fun VacationCard(data: StaccoData, onSetAvailable: () -> Unit, onAnnual: () -> U
     val c = StaccoTheme.colors
     val tint = c.vacation
 
-    StaccoCard(modifier, color = c.vacationContainer.copy(alpha = 0.32f)) {
+    StaccoCard(modifier) {
         SectionLabel(stringResource(R.string.vacation_title, balance.year))
         Spacer(Modifier.height(12.dp))
         AnimatedContent(
@@ -116,39 +112,38 @@ fun VacationCard(data: StaccoData, onSetAvailable: () -> Unit, onAnnual: () -> U
 
 @Composable
 private fun VacationDetails(balance: VacationBalance, dayMinutes: Int, tint: Color, onSetAvailable: () -> Unit, onAnnual: () -> Unit) {
-    val count = remember { Animatable(balance.available.toFloat()) }
-    LaunchedEffect(balance.available) {
-        count.animateTo(balance.available.toFloat(), tween(900, easing = FastOutSlowInEasing))
-    }
+    val scheme = MaterialTheme.colorScheme
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBubble(DayType.VACATION.icon, tint = tint, container = tint.copy(alpha = 0.16f), size = 52.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.vacation_available), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    vacationHours(count.value.toInt()),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = if (balance.available < 0) StaccoTheme.colors.negative else MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    stringResource(R.string.vacation_days_approx, vacationDays(balance.available, dayMinutes)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Text(stringResource(R.string.vacation_available), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        val ink = if (balance.available < 0) StaccoTheme.colors.negative else scheme.onSurface
+        Row {
+            RollingText(
+                vacationHours(balance.available),
+                style = MaterialTheme.typography.displayMedium,
+                unitStyle = MaterialTheme.typography.headlineSmall,
+                unitColor = scheme.onSurfaceVariant,
+                color = ink,
+                modifier = Modifier.alignByBaseline(),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(R.string.vacation_days_approx, vacationDays(balance.available, dayMinutes)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.alignByBaseline(),
+            )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         VacationBar(balance, tint)
         Spacer(Modifier.height(12.dp))
         // Three in a row; with large fonts on a narrow phone fewer per line instead of "Pianific".
         AdaptiveRow(spacing = 8.dp) {
             VacationStat(stringResource(R.string.vacation_used), vacationHours(balance.used), tint)
-            VacationStat(stringResource(R.string.vacation_planned), vacationHours(balance.planned), tint.copy(alpha = 0.7f))
+            VacationStat(stringResource(R.string.vacation_planned), vacationHours(balance.planned), tint.copy(alpha = 0.45f))
             VacationStat(
                 stringResource(R.string.vacation_after_planned),
                 vacationHours(balance.remaining),
-                if (balance.remaining < 0) StaccoTheme.colors.negative else MaterialTheme.colorScheme.primary,
+                if (balance.remaining < 0) StaccoTheme.colors.negative else StaccoTheme.colors.groove,
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -174,7 +169,7 @@ private fun VacationBar(balance: VacationBalance, tint: Color) {
     val total = maxOf(balance.granted, balance.used + balance.planned, 1).toFloat()
     val used by animateFloatAsState((balance.used / total).coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 120f), label = "vacation-used")
     val planned by animateFloatAsState((balance.planned / total).coerceIn(0f, 1f), spring(dampingRatio = 0.8f, stiffness = 120f), label = "vacation-planned")
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val track = StaccoTheme.colors.groove
     Canvas(
         Modifier
             .fillMaxWidth()
@@ -191,17 +186,16 @@ private fun VacationBar(balance: VacationBalance, tint: Color) {
     }
 }
 
+/** A part of the bar above, with the dot of its colour. */
 @Composable
-private fun VacationStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(color.copy(alpha = 0.10f))
-            .padding(vertical = 10.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        RollingText(value, style = MaterialTheme.typography.titleMedium, color = color)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, textAlign = TextAlign.Center)
+private fun VacationStat(label: String, value: String, color: Color) {
+    Column {
+        RollingText(value, style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(Modifier.size(8.dp).background(color, CircleShape))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
     }
 }
 

@@ -1,6 +1,24 @@
 package io.github.perruzz.stacco.ui.components
 
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.Layout
@@ -30,9 +48,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,35 +76,89 @@ import java.time.LocalTime
 import java.time.Month
 import kotlin.math.abs
 
+/** Whether the dialog around is on its way in or out: see [DialogFor]. */
+private val LocalDialogState = compositionLocalOf<MutableTransitionState<Boolean>?> { null }
+
+/**
+ * Shows [content] for as long as there is a [value], and lets it leave with its own animation once
+ * there is none: a dialog simply dropped from the composition vanishes from one frame to the next.
+ */
+@Composable
+fun <T : Any> DialogFor(value: T?, content: @Composable (T) -> Unit) {
+    val memory = remember { arrayOfNulls<Any>(1) }
+    if (value != null) memory[0] = value
+    @Suppress("UNCHECKED_CAST")
+    val shown = memory[0] as T? ?: return
+    key(shown) {
+        val state = remember { MutableTransitionState(false) }
+        state.targetState = value != null
+        if (state.currentState || state.targetState || !state.isIdle) {
+            CompositionLocalProvider(LocalDialogState provides state) { content(shown) }
+        }
+    }
+}
+
+@Composable
+fun DialogFor(visible: Boolean, content: @Composable () -> Unit) = DialogFor(if (visible) Unit else null) { content() }
+
+/**
+ * A card over a veil that darkens the page. It comes up with a spring and goes back down when it
+ * is closed (inside a [DialogFor]); on its way out it takes no more taps.
+ */
 @Composable
 fun StaccoDialog(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val visible = remember { MutableTransitionState(false) }.apply { targetState = true }
-        AnimatedVisibility(
-            visibleState = visible,
-            enter = fadeIn() + scaleIn(initialScale = 0.86f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f)),
-            exit = fadeOut(),
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // The veil is drawn here, in step with the card, instead of by the window behind it.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(0f) }
+        val state = LocalDialogState.current ?: remember { MutableTransitionState(false) }.apply { targetState = true }
+        val transition = rememberTransition(state, label = "dialog")
+        val veil = transition.animateFloat({ if (targetState) tween(260) else tween(180) }, label = "veil") { if (it) 1f else 0f }
+        val leaving = !state.targetState
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind { drawRect(Color(0xFF04140E).copy(alpha = 0.46f * veil.value)) }
+                .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+                .then(if (leaving) Modifier.pointerInput(Unit) { swallowEverything() } else Modifier)
+                .safeDrawingPadding(),
+            contentAlignment = Alignment.Center,
         ) {
-            Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                modifier = Modifier
-                    .padding(20.dp)
-                    .widthIn(max = 440.dp)
-                    .fillMaxWidth(),
+            transition.AnimatedVisibility(
+                visible = { it },
+                enter = fadeIn(tween(180)) +
+                    scaleIn(initialScale = 0.88f, animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f)) +
+                    slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { it / 14 },
+                exit = fadeOut(tween(150)) + scaleOut(tween(180), targetScale = 0.93f) + slideOutVertically(tween(180)) { it / 20 },
             ) {
-                Column(
-                    Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    content = content,
-                )
+                Surface(
+                    shape = RoundedCornerShape(34.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .padding(20.dp)
+                        .widthIn(max = 440.dp)
+                        .fillMaxWidth()
+                        // A tap on the card stays on the card.
+                        .pointerInput(Unit) { detectTapGestures { } },
+                ) {
+                    Column(
+                        Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(24.dp),
+                        content = content,
+                    )
+                }
             }
         }
+    }
+}
+
+private suspend fun PointerInputScope.swallowEverything() {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
     }
 }
 
@@ -321,17 +390,8 @@ fun DurationPickerDialog(
         DialogHeader(title, icon, tint, subtitle)
         Spacer(Modifier.height(16.dp))
         if (allowNegative) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = !negative,
-                    onClick = { negative = false },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                ) { Text(stringResource(R.string.bank_positive)) }
-                SegmentedButton(
-                    selected = negative,
-                    onClick = { negative = true },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                ) { Text(stringResource(R.string.bank_negative)) }
+            Segments(options = listOf(false, true), selected = negative, onSelect = { negative = it }) {
+                stringResource(if (it) R.string.bank_negative else R.string.bank_positive)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -425,8 +485,8 @@ fun SoftButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: M
     FilledTonalButton(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(20.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 13.dp),
     ) {
         androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(20.dp))
         Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)

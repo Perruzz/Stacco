@@ -1,7 +1,6 @@
 package io.github.perruzz.stacco.ui.today
 
 import io.github.perruzz.stacco.ui.components.rememberSway
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,7 +43,7 @@ private val CoffeeInk = Color(0xFF3A2A00)
 fun SupportCard(onOpen: () -> Unit, onLater: () -> Unit, onNever: () -> Unit) {
     val c = StaccoTheme.colors
     // A few swings when the card shows up, then still.
-    val tilt by rememberSway(amplitude = 8f, swingMillis = 1100)
+    val sway = rememberSway(amplitude = 8f, swingMillis = 1100)
     StaccoCard(color = c.gold.copy(alpha = 0.12f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -60,7 +58,8 @@ fun SupportCard(onOpen: () -> Unit, onLater: () -> Unit, onNever: () -> Unit) {
                     tint = c.lunch,
                     modifier = Modifier
                         .size(26.dp)
-                        .graphicsLayer { rotationZ = tilt },
+                        .then(sway.modifier)
+                        .graphicsLayer { rotationZ = sway.degrees.value },
                 )
             }
             Spacer(Modifier.width(14.dp))

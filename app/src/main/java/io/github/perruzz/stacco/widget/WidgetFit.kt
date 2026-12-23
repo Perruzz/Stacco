@@ -25,6 +25,9 @@ private const val BUTTON_SP = 14f
 
 internal const val WIDGET_BUTTON_HEIGHT = 48
 
+/** The day's ring in the heading, in dp. */
+internal const val WIDGET_RING = 22
+
 /** [button]: the whole text of the stamp button, null without one; [shortButton]: its short form. */
 internal fun widgetFit(width: Dp, height: Dp, fontScale: Float, big: String, button: String?, shortButton: String? = button): WidgetFit {
     val tiny = height < 120.dp
@@ -50,7 +53,7 @@ internal fun widgetFit(width: Dp, height: Dp, fontScale: Float, big: String, but
     val small = 12f * fontScale * 1.4f
     val label = fits(small)
     val bank = fits(small)
-    val header = fits(18f * maxOf(1f, fontScale) + 8f)
+    val header = fits(maxOf(WIDGET_RING.toFloat(), 18f * fontScale) + 8f)
     // A button's text takes up to about 0.52 em a character (Italian words are wider than
     // "Start lunch break", measured at 0.44 on a Pixel), inside the button's 16dp padding.
     val textRoom = width.value - 2 * padding - 32f

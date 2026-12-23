@@ -84,6 +84,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Today's date, kept current across midnight. */
     val currentDate: StateFlow<LocalDate> = date.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalDate.now())
 
+    /** The time of the day in minutes: what the sky behind the app follows. */
+    val clockMinutes: StateFlow<Int> = clock.map { it.hour * 60 + it.minute }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalDateTime.now().let { it.hour * 60 + it.minute })
+
     private val core: Flow<Core> = combine(repo.data, date) { d, day -> Core(d, Engine.ledger(d, day), Engine.recovery(d, day)) }
         .flowOn(Dispatchers.Default)
 
@@ -102,6 +106,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val todayDone: StateFlow<Boolean> = today.map { it?.projection?.phase == DayPhase.DONE }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** [TodaySnapshot.dayShare], which changes a hundred times a day at most, unlike [today]. */
+    val dayShare: StateFlow<Float?> = today.map { it?.dayShare }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<UiEvent> = _events

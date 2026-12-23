@@ -1,6 +1,7 @@
 package io.github.perruzz.stacco.ui.settings
 
 import io.github.perruzz.stacco.ui.components.DialogButtons
+import io.github.perruzz.stacco.ui.components.DialogFor
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
@@ -230,7 +231,7 @@ fun ShiftEditorDialog(
         )
     }
 
-    picking?.let { which ->
+    DialogFor(picking) { which ->
         TimePickerDialog(
             title = stringResource(if (which == 0) R.string.shift_start else R.string.shift_end),
             initialMinutes = if (which == 0) start else end,

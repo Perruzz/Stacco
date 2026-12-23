@@ -110,7 +110,7 @@ class AdaptiveLayoutTest {
         show(272.dp, fontScale = 1.5f) {
             SectionLabel("Reperibilità") { Text("Sei reperibile oggi") }
         }
-        val label = rule.onNodeWithText("REPERIBILITÀ")
+        val label = rule.onNodeWithText("Reperibilità")
         assertEquals(1, label.lineCount())
         assertTrue(label.bounds().right < rule.onNodeWithText("Sei reperibile oggi").bounds().left)
     }

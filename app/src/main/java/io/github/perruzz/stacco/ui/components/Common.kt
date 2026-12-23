@@ -1,82 +1,129 @@
 package io.github.perruzz.stacco.ui.components
 
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.takeOrElse
+import io.github.perruzz.stacco.ui.theme.CardTitle
+import io.github.perruzz.stacco.ui.theme.StaccoTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+// --- Touch --------------------------------------------------------------------------------------
 
 /** Squishy press feedback: everything tappable in Stacco gives a little under the finger. */
-fun Modifier.pressScale(interaction: MutableInteractionSource, pressed: Float = 0.94f): Modifier = composed {
-    val isPressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) pressed else 1f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = 600f),
-        label = "press",
-    )
-    graphicsLayer { scaleX = scale; scaleY = scale }
+fun Modifier.pressScale(interaction: InteractionSource, pressed: Float = 0.94f): Modifier =
+    this then PressScaleElement(interaction, pressed)
+
+private data class PressScaleElement(val source: InteractionSource, val pressed: Float) : ModifierNodeElement<PressScaleNode>() {
+    override fun create() = PressScaleNode(source, pressed)
+    override fun update(node: PressScaleNode) = node.update(source, pressed)
+    override fun InspectorInfo.inspectableProperties() {
+        name = "pressScale"
+    }
+}
+
+/** Follows the presses of [source] on its own layer: no recomposition and no layout while it moves. */
+private class PressScaleNode(private var source: InteractionSource, private var pressed: Float) : Modifier.Node(), LayoutModifierNode {
+    private val scale = Animatable(1f)
+    private var job: Job? = null
+
+    override fun onAttach() = observe()
+
+    fun update(source: InteractionSource, pressed: Float) {
+        this.pressed = pressed
+        if (source == this.source) return
+        this.source = source
+        if (isAttached) observe()
+    }
+
+    private fun observe() {
+        job?.cancel()
+        job = coroutineScope.launch {
+            var fingers = 0
+            source.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> fingers++
+                    is PressInteraction.Release, is PressInteraction.Cancel -> fingers = (fingers - 1).coerceAtLeast(0)
+                    else -> return@collect
+                }
+                val down = fingers > 0
+                launch {
+                    if (down) {
+                        scale.animateTo(pressed, spring(dampingRatio = 0.7f, stiffness = 1400f))
+                    } else {
+                        // A quick tap is over before it shows: it goes down all the same, then springs back.
+                        val shown = pressed + (1f - pressed) * 0.4f
+                        if (scale.value > shown) scale.animateTo(shown, tween(60))
+                        scale.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 560f))
+                    }
+                }
+            }
+        }
+    }
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+        }
+    }
 }
 
 /**
@@ -97,7 +144,7 @@ fun Modifier.bouncyClickable(
         .pressScale(interaction, pressed)
         .clickable(
             interactionSource = interaction,
-            indication = androidx.compose.material3.ripple(),
+            indication = ripple(),
             enabled = enabled,
             onClickLabel = onClickLabel,
             role = role,
@@ -107,22 +154,29 @@ fun Modifier.bouncyClickable(
         }
 }
 
+// --- Surfaces -----------------------------------------------------------------------------------
+
+/**
+ * A pane of frosted glass over the sky: a veil of white with a lit upper edge. The light of the
+ * hour comes through it.
+ */
 @Composable
 fun StaccoCard(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+    color: Color = StaccoTheme.colors.card,
     shape: Shape = MaterialTheme.shapes.large,
     contentPadding: PaddingValues = PaddingValues(20.dp),
     border: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val edge = StaccoTheme.colors.cardEdge
     Surface(
-        modifier = if (onClick != null) modifier.bouncyClickable(pressed = 0.98f, onClick = onClick) else modifier,
+        modifier = if (onClick != null) modifier.clip(shape).bouncyClickable(pressed = 0.98f, onClick = onClick) else modifier,
         shape = shape,
         color = color,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = if (border) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)) else null,
+        border = if (border) BorderStroke(1.dp, remember(edge) { Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.25f))) }) else null,
     ) {
         Column(Modifier.padding(contentPadding), content = content)
     }
@@ -168,13 +222,14 @@ fun AdaptiveRow(
     }
 }
 
+/** The title of a card, with something small beside it (a switch between ranges, a button). */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
     val label = @Composable {
         Text(
-            text = text.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
+            text = text,
+            style = CardTitle,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() },
         )
     }
@@ -182,7 +237,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Compos
         Box(modifier.fillMaxWidth()) { label() }
         return
     }
-    // The label keeps at least its longest word whole (no "REPERIBILIT/À" with large fonts on a
+    // The label keeps at least its longest word whole (no "Reperibilit/à" with large fonts on a
     // narrow phone); what follows gets the rest and wraps in it, a button keeps its size.
     Layout(
         content = {
@@ -205,6 +260,9 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Compos
     }
 }
 
+// --- Small pieces -------------------------------------------------------------------------------
+
+/** An icon on a soft, rounded tile of its own colour. */
 @Composable
 fun IconBubble(
     icon: ImageVector,
@@ -216,10 +274,10 @@ fun IconBubble(
     Box(
         modifier
             .size(size)
-            .background(container, CircleShape),
+            .background(container, RoundedCornerShape(size * 0.36f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.52f))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.54f))
     }
 }
 
@@ -235,7 +293,8 @@ fun Pill(
 ) {
     Row(
         modifier = modifier
-            .background(color, CircleShape)
+            .clip(CircleShape)
+            .background(color)
             .then(if (onClick != null) Modifier.bouncyClickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -244,7 +303,7 @@ fun Pill(
             Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, style = style, color = contentColor, maxLines = 1)
+        Text(text, style = style, color = contentColor, maxLines = 1, softWrap = false, autoSize = fitOneLine(style))
     }
 }
 
@@ -278,39 +337,6 @@ fun InfoRow(
     }
 }
 
-/** Text whose characters roll like an odometer when they change. */
-@Composable
-fun RollingText(
-    text: String,
-    modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.titleLarge,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    countingDown: Boolean = false,
-) {
-    // TalkBack reads the value whole ("08:02"), not one rolling digit after the other.
-    Row(modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }) {
-        text.forEachIndexed { index, char ->
-            androidx.compose.runtime.key(index) {
-                AnimatedContent(
-                    targetState = char,
-                    transitionSpec = {
-                        val up = if (countingDown) targetState < initialState else targetState > initialState
-                        val dir = if (up) 1 else -1
-                        (slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { dir * it / 3 } + fadeIn(tween(220))) togetherWith
-                            (slideOutVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { -dir * it / 3 } + fadeOut(tween(140))) using
-                            SizeTransform(clip = true)
-                    },
-                    // Digits roll inside their own slot, like an odometer.
-                    modifier = Modifier.clipToBounds(),
-                    label = "rolling",
-                ) { c ->
-                    Text(c.toString(), style = style, color = color)
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun BigPillButton(
     text: String,
@@ -319,17 +345,15 @@ fun BigPillButton(
     modifier: Modifier = Modifier,
     container: Color = MaterialTheme.colorScheme.primary,
     content: Color = MaterialTheme.colorScheme.onPrimary,
-    trailing: String? = null,
     enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val haptics = LocalHapticFeedback.current
     Surface(
-        modifier = modifier.pressScale(interaction, 0.93f),
+        modifier = modifier.pressScale(interaction, 0.95f),
         shape = RoundedCornerShape(28.dp),
         color = if (enabled) container else MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = if (enabled) content else MaterialTheme.colorScheme.onSurfaceVariant,
-        shadowElevation = if (enabled) 6.dp else 0.dp,
         onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             onClick()
@@ -345,41 +369,6 @@ fun BigPillButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
             Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f, fill = false))
-            if (trailing != null) {
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    trailing,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier
-                        .background(Color.White.copy(alpha = 0.18f), CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                )
-            }
         }
     }
-}
-
-// --- Segmented buttons that hold up with large fonts --------------------------------------------
-
-/** A segmented row whose segments are all as tall as the tallest, so a label on two lines keeps it even. */
-val SegmentRowModifier: Modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)
-
-/** Less side padding than the default 12dp: short labels like "15 min" still fit on one line at 130%. */
-val SegmentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-
-/**
- * A segment or button label that is never cut with very large fonts: several words go on two
- * centred lines, a single word ("Quarter") stays whole and shrinks a little only if it must.
- */
-@Composable
-fun SegmentLabel(text: String, style: TextStyle = LocalTextStyle.current) {
-    val singleWord = text.trim().none { it.isWhitespace() }
-    Text(
-        text,
-        style = style,
-        textAlign = TextAlign.Center,
-        maxLines = if (singleWord) 1 else 2,
-        softWrap = !singleWord,
-        autoSize = if (singleWord) TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize.takeOrElse { 14.sp }) else null,
-    )
 }

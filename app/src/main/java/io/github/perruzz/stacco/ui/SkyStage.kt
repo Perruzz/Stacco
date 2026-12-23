@@ -1,0 +1,48 @@
+package io.github.perruzz.stacco.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import io.github.perruzz.stacco.ui.theme.Motion
+
+/** What Today and the sky behind it have to tell each other: where the dial is and the light of a stamp. */
+@Stable
+class SkyStage {
+    /** The day's ring on the screen, in the coordinates of the window. */
+    var ring by mutableStateOf(Rect.Zero)
+    val center: Offset get() = if (ring == Rect.Zero) Offset.Unspecified else ring.center
+
+    /** Hours the dial is turned by: the light behind it moves along. */
+    var turn by mutableFloatStateOf(0f)
+
+    internal val pulse = Animatable(0f)
+    internal var pulseColor by mutableStateOf(Color.White)
+
+    /** A stamp lights up the sky, from the dial outwards. */
+    suspend fun light(color: Color) {
+        pulseColor = color
+        pulse.snapTo(0.001f)
+        pulse.animateTo(1f, tween(1250, easing = Motion.Arrive))
+        pulse.snapTo(0f)
+    }
+}
+
+val LocalSkyStage = staticCompositionLocalOf<SkyStage?> { null }
+
+/**
+ * Where the first screen draws its ring, in pixels of the window: the mark of the splash screen
+ * flies there and turns into it (see MainActivity).
+ */
+object Landing {
+    class Ring(val center: Offset, val radius: Float)
+
+    var ring: Ring? = null
+}

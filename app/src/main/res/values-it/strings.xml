@@ -80,9 +80,6 @@
     <string name="target_recover">Per recuperare</string>
 
     <!-- Calculation -->
-    <string name="section_calc">Il calcolo di oggi</string>
-    <string name="calc_standard">Uscita standard</string>
-    <string name="calc_standard_sub">%1$s di lavoro + %2$s di pausa</string>
     <string name="calc_break">Pausa conteggiata</string>
     <string name="calc_break_assumed">Nessuna pausa timbrata: si applica la minima</string>
     <string name="calc_break_short">Pausa di %1$s: si contano comunque %2$s</string>
@@ -174,14 +171,11 @@
     <string name="patron_every_year">Ogni anno il %1$s</string>
 
     <!-- Calendar -->
-    <string name="calendar_title">Calendario</string>
     <string name="calendar_prev">Mese precedente</string>
     <string name="calendar_next">Mese successivo</string>
     <string name="calendar_back_today">Torna a oggi</string>
     <string name="calendar_summary">Riepilogo di %1$s</string>
-    <string name="calendar_absences">Assenze</string>
     <string name="calendar_bank_month">Banca ore</string>
-    <string name="calendar_worked_month">Hai lavorato %1$s in sede questo mese.</string>
     <string name="calendar_smart_week_rule">Limite smart working: %1$d giorni a settimana</string>
     <string name="calendar_office_list">Giorni in sede</string>
     <string name="calendar_break">pausa %1$s – %2$s</string>
@@ -222,7 +216,6 @@
     <string name="bank_today_delta">di cui oggi %1$s</string>
     <string name="bank_set">Imposta saldo</string>
     <string name="bank_add">Rettifica</string>
-    <string name="bank_trend">Andamento</string>
     <string name="bank_days">%1$d gg</string>
     <string name="bank_chart_empty">Il grafico prenderà forma con le prossime giornate.</string>
     <string name="bank_deadlines">Scadenze</string>
@@ -275,7 +268,6 @@
 
     <!-- Settings -->
     <string name="settings_title">Impostazioni</string>
-    <string name="settings_profile">Profilo</string>
     <string name="settings_name">Il tuo nome</string>
     <string name="settings_name_label">Nome</string>
     <string name="settings_name_empty">Non impostato</string>
@@ -292,7 +284,6 @@
     <string name="country_brazil">Brasile</string>
     <string name="settings_optional_holidays">Carnevale e Corpus Domini</string>
     <string name="settings_optional_holidays_sub">Non sono feste nazionali: attivalo se in quei giorni la tua azienda chiude</string>
-    <string name="settings_break">Pausa pranzo</string>
     <string name="settings_min_break">Pausa minima</string>
     <string name="settings_min_break_sub">Una pausa più breve conta comunque così. Se non la timbri si toglie lo stesso, tranne nelle giornate fino a 6 ore.</string>
     <string name="settings_bank">Banca ore</string>
@@ -457,7 +448,6 @@
     <string name="calendar_plan_title">Pianifica i turni</string>
     <string name="calendar_plan_hint">Scegli un turno e tocca i giorni del mese per assegnarlo.</string>
     <string name="calendar_plan_active">Tocca i giorni per assegnare il turno · tocca di nuovo il turno per finire.</string>
-    <string name="calendar_shifts_worked">Turni lavorati</string>
     <string name="calendar_planned_hours">Ore previste</string>
     <string name="calendar_shift_line">Turno %1$s</string>
     <string name="settings_mode">Come lavori</string>
@@ -782,4 +772,54 @@
     <string name="a11y_and">%1$s e %2$s</string>
     <string name="a11y_plus">più %1$s</string>
     <string name="a11y_minus">meno %1$s</string>
+
+    <!-- 3.0: quello che la ghiera racconta mentre gira -->
+    <string name="preview_entry">Entrando alle %1$s stacchi alle</string>
+    <string name="preview_break_out">In pausa dalle %1$s, rientri dalle</string>
+    <string name="preview_break_in">Rientrando alle %1$s stacchi alle</string>
+    <string name="preview_exit">Uscendo alle %1$s</string>
+    <string name="preview_exit_bank">in banca ore</string>
+    <string name="hero_return_now">Rientrando ora stacchi alle %1$s</string>
+    <string name="farewell_day">Buona giornata</string>
+    <string name="farewell_evening">Buona serata</string>
+    <string name="farewell_night">Buon riposo</string>
+    <string name="farewell_since">Hai staccato alle %1$s</string>
+    <!-- Due parole nei momenti di svolta della giornata -->
+    <string name="moment_start">Si comincia con calma.</string>
+    <string name="moment_lunch">Buon appetito.</string>
+    <string name="moment_break">Una pausa ci vuole.</string>
+    <string name="moment_back">Si riparte.</string>
+    <string name="moment_half">Sei a metà giornata.</string>
+    <string name="moment_last_hour">Ultima ora: ci siamo quasi.</string>
+    <string name="moment_last_hour_weekend">Ultima ora, e poi è weekend.</string>
+    <string name="moment_last_minutes">Puoi mettere via le ultime cose.</string>
+    <string name="moment_overtime">Ogni minuto in più va in banca ore.</string>
+    <!-- La somma della giornata -->
+    <string name="sum_title">Come tornano i conti</string>
+    <string name="sum_entry">entrata</string>
+    <string name="sum_work">lavoro</string>
+    <string name="sum_break">pausa</string>
+    <string name="sum_exit">uscita</string>
+    <string name="hero_extra">Al lavoro da</string>
+    <string name="hero_extra_sub">Giornata extra: va tutto in banca ore</string>
+    <string name="calendar_worked_hours">Ore lavorate</string>
+    <string name="a11y_chart">Andamento degli ultimi %1$d giorni: da %2$s a %3$s</string>
+    <!-- The settings index: what each subject is set to -->
+    <string name="settings_about">Informazioni</string>
+    <string name="settings_group_work">Il tuo lavoro</string>
+    <string name="settings_group_app">L\'app</string>
+    <string name="settings_sum_break">Pausa minima %1$s</string>
+    <string name="settings_sum_rounding">arrotonda a %1$d min</string>
+    <string name="settings_sum_no_rounding">nessun arrotondamento</string>
+    <string name="settings_sum_vacation">%1$s all\'anno</string>
+    <string name="settings_sum_unset">Da impostare</string>
+    <string name="settings_sum_smart_month">%1$d al mese</string>
+    <string name="settings_sum_smart_week">%1$d a settimana</string>
+    <string name="settings_sum_on">Attiva</string>
+    <string name="settings_sum_off">Spenta</string>
+    <string name="settings_sum_blocked">Bloccate: Stacco non può avvisarti di nulla</string>
+    <string name="settings_sum_none_on">Tutte spente</string>
+    <string name="settings_sum_data">Esporta, importa o cancella tutto</string>
+    <string name="settings_sum_bank">%1$s · scadenza %2$s</string>
+    <string name="settings_sum_bank_never">%1$s · senza scadenza</string>
 </resources>

@@ -3,12 +3,7 @@ package io.github.perruzz.stacco.ui.today
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -46,7 +41,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -61,6 +55,8 @@ import io.github.perruzz.stacco.domain.DayType
 import io.github.perruzz.stacco.domain.StampSlot
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.bouncyClickable
+import io.github.perruzz.stacco.ui.components.rememberAmbientTime
+import io.github.perruzz.stacco.ui.theme.Motion
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import io.github.perruzz.stacco.ui.theme.container
 import io.github.perruzz.stacco.ui.theme.tint
@@ -150,11 +146,20 @@ private fun TimelineRow(
     onClick: () -> Unit,
 ) {
     val filled = minutes != null
-    val primary = MaterialTheme.colorScheme.primary
-    val idle = MaterialTheme.colorScheme.outlineVariant
-    val dotColor by animateColorAsState(if (filled) primary else Color.Transparent, label = "dot")
+    val c = StaccoTheme.colors
+    val scheme = MaterialTheme.colorScheme
+    val work = scheme.primary
+    val rest = c.lunch
+    val pause = slot == StampSlot.BREAK_OUT || slot == StampSlot.BREAK_IN
+    val own = if (pause) rest else work
+    val idle = c.groove
+    val dotColor by animateColorAsState(if (filled) own else own.copy(alpha = 0f), label = "dot")
     val iconColor by animateColorAsState(
-        if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        when {
+            filled -> if (pause) c.breakFace.ink else scheme.onPrimary
+            isNext -> own
+            else -> scheme.onSurfaceVariant
+        },
         label = "dot-icon",
     )
     val pop = remember { Animatable(1f) }
@@ -164,13 +169,10 @@ private fun TimelineRow(
             pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
         }
     }
-    val transition = rememberInfiniteTransition(label = "next")
-    val halo by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Restart),
-        label = "halo",
-    )
+    // The line runs down from a stamp to the next one as it is taken.
+    val above by animateFloatAsState(if (lineAbove == true) 1f else 0f, tween(420, delayMillis = 60), label = "line-above")
+    val below by animateFloatAsState(if (lineBelow == true) 1f else 0f, tween(300), label = "line-below")
+    val halo = rememberAmbientTime(isNext)
 
     // The halo of the next stamp grows past the row: it is drawn around the row, outside the clip
     // that rounds the row's press feedback, so the whole ring stays round at every step.
@@ -179,10 +181,11 @@ private fun TimelineRow(
             .fillMaxWidth()
             .drawBehind {
                 if (isNext) {
-                    val scale = 1f + halo * NODE_HALO_GROWTH
+                    val wave = (halo.value / 1.9f) % 1f
+                    val scale = 1f + wave * NODE_HALO_GROWTH
                     val stroke = 2.dp.toPx() * scale
                     drawCircle(
-                        color = primary.copy(alpha = 1f - halo),
+                        color = own.copy(alpha = 0.9f * (1f - wave)),
                         radius = (NODE_SIZE / 2).toPx() * scale - stroke / 2f,
                         center = Offset((ROW_PADDING + NODE_COLUMN / 2).toPx(), size.height / 2f),
                         style = Stroke(width = stroke),
@@ -195,9 +198,9 @@ private fun TimelineRow(
                 .fillMaxWidth()
                 // A full touch target even when the text is short (47dp at normal size), as tall as
                 // the other rows of the timeline (see EqualRows).
-                .heightIn(min = 48.dp)
+                .heightIn(min = 52.dp)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .bouncyClickable(pressed = 0.98f, onClick = onClick)
                 .padding(horizontal = ROW_PADDING),
             verticalAlignment = Alignment.CenterVertically,
@@ -207,30 +210,23 @@ private fun TimelineRow(
                     .width(NODE_COLUMN)
                     .fillMaxHeight()
                     .drawBehind {
-                        // Each row draws its half of the connectors, from its node to its edge: green
-                        // between stamps already taken, grey towards the ones still to come. Both are
-                        // continuous, so the two halves always meet (a dash pattern started again in
-                        // each half and left gaps next to the nodes).
+                        // Each row draws its half of the connectors, from its node to its edge: the
+                        // colour of what happened between two stamps, a groove towards the ones still
+                        // to come. The two halves always meet at the edge of the rows.
                         val x = size.width / 2f
                         val dotRadius = (NODE_SIZE / 2).toPx()
                         val stroke = 3.dp.toPx()
-                        lineAbove?.let { done ->
-                            drawLine(
-                                color = if (done) primary else idle,
-                                start = Offset(x, 0f),
-                                end = Offset(x, size.height / 2f - dotRadius),
-                                strokeWidth = stroke,
-                                cap = StrokeCap.Round,
-                            )
+                        val middle = size.height / 2f
+                        if (lineAbove != null) {
+                            val color = if (slot == StampSlot.BREAK_IN) rest else work
+                            drawLine(idle, Offset(x, 0f), Offset(x, middle - dotRadius), stroke)
+                            if (above > 0f) drawLine(color, Offset(x, 0f), Offset(x, (middle - dotRadius) * above), stroke)
                         }
-                        lineBelow?.let { done ->
-                            drawLine(
-                                color = if (done) primary else idle,
-                                start = Offset(x, size.height / 2f + dotRadius),
-                                end = Offset(x, size.height),
-                                strokeWidth = stroke,
-                                cap = StrokeCap.Round,
-                            )
+                        if (lineBelow != null) {
+                            val color = if (slot == StampSlot.BREAK_OUT) rest else work
+                            val top = middle + dotRadius
+                            drawLine(idle, Offset(x, top), Offset(x, size.height), stroke)
+                            if (below > 0f) drawLine(color, Offset(x, top), Offset(x, top + (size.height - top) * below), stroke)
                         }
                     },
                 contentAlignment = Alignment.Center,
@@ -240,10 +236,10 @@ private fun TimelineRow(
                         .size(NODE_SIZE)
                         .graphicsLayer { scaleX = pop.value; scaleY = pop.value }
                         .background(dotColor, CircleShape)
-                        .border(2.dp, if (filled) primary else if (isNext) primary else idle, CircleShape),
+                        .border(2.dp, if (filled || isNext) own else idle, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(slot.icon, contentDescription = null, tint = if (isNext && !filled) primary else iconColor, modifier = Modifier.size(20.dp))
+                    Icon(slot.icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(19.dp))
                 }
             }
             Spacer(Modifier.width(14.dp))
@@ -251,29 +247,29 @@ private fun TimelineRow(
                 Modifier
                     .weight(1f)
                     // Little room above and below: with a line under a name every row grows to its
-                    // height (EqualRows), and the timeline stays close to its compact 48dp rhythm.
+                    // height (EqualRows), and the timeline stays close to its compact rhythm.
                     .padding(vertical = 8.dp),
             ) {
-                Text(stringResource(slot.label), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(slot.label), style = MaterialTheme.typography.titleSmall, color = if (filled || isNext) scheme.onSurface else scheme.onSurfaceVariant)
                 if (supporting != null) {
                     Text(
                         supporting,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
                 }
             }
             RollingText(
                 text = Fmt.time(minutes),
                 style = MaterialTheme.typography.headlineMedium,
-                color = if (filled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                color = if (filled) scheme.onSurface else scheme.outline.copy(alpha = 0.7f),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Icon(
                 Icons.Rounded.Edit,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.size(18.dp),
+                tint = scheme.onSurfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -281,7 +277,7 @@ private fun TimelineRow(
 }
 
 /** The circle of a stamp, the column it sits in and the row's side padding. */
-private val NODE_SIZE = 40.dp
+private val NODE_SIZE = 38.dp
 private val NODE_COLUMN = 44.dp
 private val ROW_PADDING = 4.dp
 
@@ -341,17 +337,17 @@ private fun DayTypeChip(
     badge: String?,
     onClick: () -> Unit,
 ) {
-    val background by animateColorAsState(if (selected) container else MaterialTheme.colorScheme.surfaceContainer, label = "chip-bg")
-    val borderColor by animateColorAsState(if (selected) tint else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), label = "chip-border")
-    val scale by animateFloatAsState(if (selected) 1.04f else 1f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "chip-scale")
+    val background by animateColorAsState(if (selected) container else StaccoTheme.colors.groove, label = "chip-bg")
+    val borderColor by animateColorAsState(if (selected) tint else tint.copy(alpha = 0f), label = "chip-border")
+    val scale by animateFloatAsState(if (selected) 1.03f else 1f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "chip-scale")
     Row(
         modifier = Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(background)
-            .border(1.5.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(1.5.dp, borderColor, RoundedCornerShape(18.dp))
             .bouncyClickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
@@ -372,75 +368,33 @@ private fun DayTypeChip(
 }
 
 /**
- * Horizontal picture of the day: work, lunch, the remaining part and the key exits.
+ * A day as a bar on a time scale it shares with the others ([from]–[to], in minutes): when it
+ * started, the break as a gap in its colour, when it ended. One under the other they show the
+ * rhythm of the month at a glance.
  */
 @Composable
-fun DayTimelineBar(
-    record: DayRecord,
-    now: Int,
-    standardExit: Int?,
-    bankExit: Int?,
-    modifier: Modifier = Modifier,
-) {
+fun DayBar(record: DayRecord, from: Int, to: Int, color: Color, modifier: Modifier = Modifier, now: Int? = null) {
     val entry = record.entry ?: return
-    val end = listOfNotNull(record.exit, standardExit, bankExit, now).maxOrNull() ?: return
-    if (end <= entry) return
-    val primary = MaterialTheme.colorScheme.primary
+    val end = record.exit ?: now ?: return
+    val groove = StaccoTheme.colors.groove
     val lunch = StaccoTheme.colors.lunch
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    val positive = StaccoTheme.colors.positive
-    val negative = StaccoTheme.colors.negative
-    val nowColor = MaterialTheme.colorScheme.onSurface
     val reveal = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
-
-    Column(modifier.fillMaxWidth()) {
-        Canvas(
-            Modifier
-                .fillMaxWidth()
-                .height(28.dp),
-        ) {
-            val w = size.width * reveal.value
-            val h = size.height
-            val barTop = h * 0.2f
-            val barHeight = h * 0.6f
-            val radius = CornerRadius(barHeight / 2f)
-            fun x(t: Int) = ((t - entry).toFloat() / (end - entry)) * w
-
-            drawRoundRect(track, topLeft = Offset(0f, barTop), size = Size(w, barHeight), cornerRadius = radius)
-            val stop = record.exit ?: now
-            val out = record.breakOut
-            val back = record.breakIn
-            // Worked segments
-            if (out == null || stop <= out) {
-                drawRoundRect(primary, Offset(0f, barTop), Size(x(stop.coerceAtLeast(entry)), barHeight), radius)
-            } else {
-                drawRoundRect(primary, Offset(0f, barTop), Size(x(out), barHeight), radius)
-                val breakEnd = back?.coerceAtMost(stop) ?: stop
-                drawRoundRect(lunch, Offset(x(out), barTop), Size(x(breakEnd) - x(out), barHeight), radius)
-                if (back != null && stop > back) {
-                    drawRoundRect(primary, Offset(x(back), barTop), Size(x(stop) - x(back), barHeight), radius)
-                }
-            }
-            // Exits
-            fun tick(t: Int?, color: Color) {
-                if (t == null || t < entry || t > end) return
-                val px = x(t)
-                drawLine(color, Offset(px, 0f), Offset(px, h), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
-            }
-            if (bankExit != null && bankExit != standardExit) tick(bankExit, if (bankExit < (standardExit ?: bankExit)) positive else negative)
-            tick(standardExit, nowColor.copy(alpha = 0.55f))
-            if (record.exit == null) {
-                val px = x(now.coerceIn(entry, end))
-                drawCircle(nowColor, radius = 5.dp.toPx(), center = Offset(px, h / 2f))
-                drawCircle(track, radius = 2.5.dp.toPx(), center = Offset(px, h / 2f))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Text(Fmt.time(entry), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            Text(Fmt.time(end), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(900, easing = Motion.Arrive)) }
+    Canvas(modifier.fillMaxWidth().height(8.dp)) {
+        val span = (to - from).coerceAtLeast(1)
+        fun x(t: Int) = ((t - from).toFloat() / span).coerceIn(0f, 1f) * size.width
+        val radius = CornerRadius(size.height / 2f)
+        drawRoundRect(groove, cornerRadius = radius)
+        val start = x(entry)
+        val stop = start + (x(end) - start) * reveal.value
+        if (stop - start < size.height) return@Canvas
+        drawRoundRect(color, Offset(start, 0f), Size(stop - start, size.height), radius)
+        val out = record.breakOut
+        val back = record.breakIn ?: if (record.exit == null) now else null
+        if (out != null && back != null && back > out) {
+            val a = x(out).coerceAtMost(stop)
+            val b = x(back).coerceAtMost(stop)
+            if (b > a) drawRect(lunch, Offset(a, 0f), Size(b - a, size.height))
         }
     }
 }
@@ -484,17 +438,17 @@ fun ShiftSelector(
 
 @Composable
 fun ShiftChip(code: String, label: String, sub: String?, color: Color, selected: Boolean, onClick: () -> Unit) {
-    val background by animateColorAsState(if (selected) color.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainer, label = "shift-bg")
-    val borderColor by animateColorAsState(if (selected) color else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), label = "shift-border")
+    val background by animateColorAsState(if (selected) color.copy(alpha = 0.22f) else StaccoTheme.colors.groove, label = "shift-bg")
+    val borderColor by animateColorAsState(if (selected) color else color.copy(alpha = 0f), label = "shift-border")
     val scale by animateFloatAsState(if (selected) 1.05f else 1f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "shift-scale")
     Row(
         modifier = Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(background)
-            .border(1.5.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(1.5.dp, borderColor, RoundedCornerShape(20.dp))
             .bouncyClickable(onClick = onClick)
-            .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

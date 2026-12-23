@@ -59,17 +59,26 @@ private fun text(size: Int, line: Int, weight: Int, tracking: Double = 0.0) = Te
 val StaccoTypography = Typography(
     displayLarge = display(64, 68, 600, -0.03),
     displayMedium = display(48, 54, 600, -0.02),
-    displaySmall = display(36, 42, 500, -0.01),
-    headlineLarge = display(32, 38, 600, -0.01),
-    headlineMedium = display(26, 32, 600),
-    headlineSmall = display(22, 28, 500),
+    displaySmall = display(36, 42, 600, -0.015),
+    headlineLarge = display(34, 40, 600, -0.015),
+    headlineMedium = display(26, 32, 600, -0.01),
+    headlineSmall = display(22, 28, 600, -0.005),
     titleLarge = display(20, 26, 600),
     titleMedium = text(16, 22, 700),
     titleSmall = text(14, 20, 700),
     bodyLarge = text(16, 24, 500),
     bodyMedium = text(14, 20, 500),
-    bodySmall = text(12, 16, 500),
-    labelLarge = text(14, 20, 700, 0.01),
-    labelMedium = text(12, 16, 700, 0.02),
-    labelSmall = text(11, 16, 700, 0.04),
+    bodySmall = text(12, 17, 500),
+    labelLarge = text(14, 20, 700, 0.005),
+    labelMedium = text(12, 16, 700, 0.01),
+    labelSmall = text(11, 16, 700, 0.02),
 )
+
+/** The one number a screen is about (the countdown, the balance), set straight on the sky. */
+val HeroNumber = display(84, 88, 600, -0.035)
+
+/** The units and the seconds beside a [HeroNumber]. */
+val HeroUnit = display(30, 36, 500, -0.01)
+
+/** The title of a card. */
+val CardTitle = display(19, 25, 600, -0.005)

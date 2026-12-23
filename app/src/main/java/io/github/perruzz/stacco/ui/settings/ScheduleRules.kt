@@ -1,6 +1,8 @@
 package io.github.perruzz.stacco.ui.settings
 
+import io.github.perruzz.stacco.ui.components.Segments
 import io.github.perruzz.stacco.ui.components.DialogButtons
+import io.github.perruzz.stacco.ui.components.DialogFor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
@@ -36,9 +38,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -70,8 +69,6 @@ import io.github.perruzz.stacco.ui.components.IconBubble
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.SectionLabel
 import io.github.perruzz.stacco.ui.components.SegmentLabel
-import io.github.perruzz.stacco.ui.components.SegmentPadding
-import io.github.perruzz.stacco.ui.components.SegmentRowModifier
 import io.github.perruzz.stacco.ui.components.StaccoDialog
 import io.github.perruzz.stacco.ui.components.bouncyClickable
 import io.github.perruzz.stacco.ui.util.Fmt
@@ -171,7 +168,7 @@ fun WeekHoursDialog(work: WorkSettings, onDismiss: () -> Unit, onSave: (Map<Int,
         )
     }
 
-    picking?.let { day ->
+    DialogFor(picking) { day ->
         DurationPickerDialog(
             title = dayName(day),
             initialMinutes = hours[day.value] ?: work.dailyMinutes,
@@ -202,18 +199,12 @@ fun HolidaySection(work: WorkSettings, onPatron: () -> Unit, onChange: ((WorkSet
     )
     AnimatedVisibility(work.nationalHolidays, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         Column {
-            SingleChoiceSegmentedButtonRow(Modifier.padding(start = 54.dp, bottom = 8.dp).then(SegmentRowModifier)) {
-                HolidayCountry.entries.forEachIndexed { index, country ->
-                    SegmentedButton(
-                        selected = work.holidayCountry == country,
-                        onClick = { onChange { it.copy(holidayCountry = country) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, HolidayCountry.entries.size),
-                        modifier = Modifier.fillMaxHeight(),
-                        contentPadding = SegmentPadding,
-                        icon = {},
-                    ) { SegmentLabel(stringResource(country.label)) }
-                }
-            }
+            Segments(
+                options = HolidayCountry.entries,
+                selected = work.holidayCountry,
+                onSelect = { country -> onChange { it.copy(holidayCountry = country) } },
+                modifier = Modifier.padding(start = 54.dp, bottom = 8.dp),
+            ) { stringResource(it.label) }
             AnimatedVisibility(work.holidayCountry == HolidayCountry.BRAZIL, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 SwitchRow(
                     icon = Icons.Rounded.TheaterComedy,
@@ -246,32 +237,26 @@ private val HolidayCountry.label: Int
 
 /** The company rounding rules, with a live example. */
 @Composable
-fun RoundingSection(rounding: RoundingSettings, onChange: (RoundingSettings) -> Unit) {
-    SectionLabel(stringResource(R.string.settings_rounding))
+fun RoundingSection(
+    rounding: RoundingSettings,
+    /** False on a page that already has this title. */
+    titled: Boolean = true,
+    onChange: (RoundingSettings) -> Unit,
+) {
+    if (titled) SectionLabel(stringResource(R.string.settings_rounding))
     Text(
         stringResource(R.string.settings_rounding_sub),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 12.dp),
+        modifier = Modifier.padding(top = if (titled) 4.dp else 0.dp, bottom = 12.dp),
     )
     val steps = listOf(0, 5, 10, 15, 30)
-    SingleChoiceSegmentedButtonRow(SegmentRowModifier) {
-        steps.forEachIndexed { index, step ->
-            SegmentedButton(
-                selected = rounding.stepMinutes == step || (step == 0 && !rounding.enabled),
-                onClick = { onChange(rounding.copy(stepMinutes = step, toleranceMinutes = rounding.toleranceMinutes.coerceAtMost((step - 1).coerceAtLeast(0)))) },
-                shape = SegmentedButtonDefaults.itemShape(index, steps.size),
-                modifier = Modifier.fillMaxHeight(),
-                contentPadding = SegmentPadding,
-                icon = {},
-            ) {
-                SegmentLabel(
-                    if (step == 0) stringResource(R.string.rounding_off) else stringResource(R.string.rounding_minutes, step),
-                    MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-    }
+    Segments(
+        options = steps,
+        selected = if (rounding.enabled) rounding.stepMinutes else 0,
+        onSelect = { step -> onChange(rounding.copy(stepMinutes = step, toleranceMinutes = rounding.toleranceMinutes.coerceAtMost((step - 1).coerceAtLeast(0)))) },
+        style = MaterialTheme.typography.labelMedium,
+    ) { step -> if (step == 0) stringResource(R.string.rounding_off) else stringResource(R.string.rounding_minutes, step) }
     AnimatedVisibility(rounding.enabled, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         Column {
             Spacer(Modifier.height(14.dp))
@@ -327,24 +312,19 @@ private fun DirectionChoice(title: String, icon: androidx.compose.ui.graphics.ve
         androidx.compose.material3.Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
         Text(title, style = MaterialTheme.typography.titleSmall)
     }
-    val options = listOf(
-        RoundingDirection.DOWN to R.string.rounding_down,
-        RoundingDirection.NEAREST to R.string.rounding_nearest,
-        RoundingDirection.UP to R.string.rounding_up,
-    )
-    SingleChoiceSegmentedButtonRow(SegmentRowModifier) {
-        options.forEachIndexed { index, (direction, label) ->
-            SegmentedButton(
-                selected = value == direction,
-                onClick = { onChange(direction) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                modifier = Modifier.fillMaxHeight(),
-                contentPadding = SegmentPadding,
-                icon = {},
-            ) {
-                SegmentLabel(stringResource(label), MaterialTheme.typography.labelMedium)
-            }
-        }
+    Segments(
+        options = listOf(RoundingDirection.DOWN, RoundingDirection.NEAREST, RoundingDirection.UP),
+        selected = value,
+        onSelect = onChange,
+        style = MaterialTheme.typography.labelMedium,
+    ) { direction ->
+        stringResource(
+            when (direction) {
+                RoundingDirection.DOWN -> R.string.rounding_down
+                RoundingDirection.NEAREST -> R.string.rounding_nearest
+                RoundingDirection.UP -> R.string.rounding_up
+            },
+        )
     }
 }
 

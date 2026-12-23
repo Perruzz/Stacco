@@ -21,3 +21,6 @@ keystore/
 
 # Release outputs
 /release/
+
+# README pictures generator (docs/readme)
+__pycache__/

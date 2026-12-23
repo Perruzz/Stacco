@@ -10,7 +10,9 @@ import io.github.perruzz.stacco.localized
 import io.github.perruzz.stacco.domain.DayPhase
 import io.github.perruzz.stacco.domain.StampSlot
 import io.github.perruzz.stacco.domain.TodaySnapshot
+import io.github.perruzz.stacco.ui.theme.sunTimes
 import io.github.perruzz.stacco.ui.util.Fmt
+import java.time.ZoneId
 
 /**
  * The ongoing "workday" notification: a countdown to the exit, a segmented progress bar
@@ -107,9 +109,11 @@ object LiveDayNotifier {
 
         // Segmented progress: morning work, lunch, afternoon work.
         val total = (target - entry).coerceAtLeast(1)
+        // The sun walks along the bar as it does on the ring of Today, the moon after sunset.
+        val night = sunTimes(s.date, ZoneId.systemDefault()).isNight(s.nowMinutes % 1440 / 60f)
         val style = NotificationCompat.ProgressStyle()
             .setStyledByProgress(true)
-            .setProgressTrackerIcon(IconCompat.createWithResource(context, R.drawable.ic_stat_stacco))
+            .setProgressTrackerIcon(IconCompat.createWithResource(context, if (night) R.drawable.ic_progress_moon else R.drawable.ic_progress_sun))
         val out = s.record.breakOut
         if (out != null && out in (entry + 1) until target) {
             val back = (s.record.breakIn ?: maxOf(s.nowMinutes, out + p.breakInfo.deducted)).coerceIn(out, target)

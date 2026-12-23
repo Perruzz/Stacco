@@ -3,11 +3,7 @@ package io.github.perruzz.stacco.ui.oncall
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -81,6 +77,7 @@ import io.github.perruzz.stacco.domain.parsedDays
 import io.github.perruzz.stacco.ui.components.BigPillButton
 import io.github.perruzz.stacco.ui.components.ConfirmDialog
 import io.github.perruzz.stacco.ui.components.DialogButtons
+import io.github.perruzz.stacco.ui.components.DialogFor
 import io.github.perruzz.stacco.ui.components.DialogHeader
 import io.github.perruzz.stacco.ui.components.IconBubble
 import io.github.perruzz.stacco.ui.components.Pill
@@ -90,6 +87,7 @@ import io.github.perruzz.stacco.ui.components.StaccoCard
 import io.github.perruzz.stacco.ui.components.StaccoDialog
 import io.github.perruzz.stacco.ui.components.TimePickerDialog
 import io.github.perruzz.stacco.ui.components.bouncyClickable
+import io.github.perruzz.stacco.ui.components.rememberWatchedAmbientTime
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import io.github.perruzz.stacco.ui.today.AlertRow
 import io.github.perruzz.stacco.ui.util.Fmt
@@ -252,8 +250,8 @@ fun OnCallDaySection(
         )
     }
 
-    if (adding || editing != null) {
-        val current = editing
+    DialogFor(if (adding || editing != null) InterventionEdit(editing) else null) { edit ->
+        val current = edit.intervention
         InterventionDialog(
             date = date,
             initial = current,
@@ -275,7 +273,7 @@ fun OnCallDaySection(
         )
     }
 
-    deleting?.let { intervention ->
+    DialogFor(deleting) { intervention ->
         val credited = OnCall.credited(date, intervention)
         ConfirmDialog(
             title = stringResource(R.string.intervention_delete_title),
@@ -291,6 +289,9 @@ fun OnCallDaySection(
         )
     }
 }
+
+/** What the dialog is open on: an intervention, or none for a new one. */
+private data class InterventionEdit(val intervention: Intervention?)
 
 /** "21:40 → 22:12" with "32m → 45m credited", or "running". */
 @Composable
@@ -393,7 +394,7 @@ fun InterventionDialog(
         )
     }
 
-    when (picking) {
+    DialogFor(picking) { opening -> when (opening) {
         true -> TimePickerDialog(
             title = stringResource(R.string.intervention_start),
             initialMinutes = start,
@@ -417,8 +418,7 @@ fun InterventionDialog(
                 picking = null
             },
         )
-        null -> Unit
-    }
+    } }
 }
 
 @Composable
@@ -546,11 +546,13 @@ fun OnCallCard(state: OnCallState, today: LocalDate, onStart: () -> Unit, onStop
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.intervention_running), style = MaterialTheme.typography.titleSmall, color = c.onCall)
                     }
-                    Text(
-                        Fmt.countdown(state.runningSeconds ?: 0),
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                    val running = Fmt.countdownUnits(state.runningSeconds ?: 0)
+                    RollingText(
+                        running,
+                        style = MaterialTheme.typography.displayLarge,
+                        unitStyle = MaterialTheme.typography.headlineSmall,
+                        unitColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        smallFrom = running.lastIndexOf(' ') + 1,
                     )
                     Text(
                         stringResource(R.string.intervention_since, Fmt.time(shown.second.start)),
@@ -602,16 +604,16 @@ fun OnCallCard(state: OnCallState, today: LocalDate, onStart: () -> Unit, onStop
 
 @Composable
 private fun PulsingDot(color: Color) {
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val alpha by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse-alpha")
-    val scale by pulse.animateFloat(0.8f, 1.15f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse-scale")
+    val watched = rememberWatchedAmbientTime()
     Box(
         Modifier
             .size(10.dp)
+            .then(watched.modifier)
             .graphicsLayer {
-                this.alpha = alpha
-                scaleX = scale
-                scaleY = scale
+                val beat = 0.5f + 0.5f * kotlin.math.sin(watched.time.value * 4.4f)
+                alpha = 0.35f + 0.65f * beat
+                scaleX = 0.8f + 0.35f * beat
+                scaleY = scaleX
             }
             .background(color, CircleShape),
     )

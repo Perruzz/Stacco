@@ -1,7 +1,8 @@
 package io.github.perruzz.stacco.ui.theme
 
 import android.os.Build
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +14,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -22,9 +24,12 @@ val StaccoShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
     medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
+    large = RoundedCornerShape(30.dp),
     extraLarge = RoundedCornerShape(36.dp),
 )
+
+/** The wallpaper's colour the sky leans towards with dynamic colours; unspecified without them. */
+private val LocalSkyTint = staticCompositionLocalOf { Color.Unspecified }
 
 @Composable
 fun StaccoTheme(
@@ -33,14 +38,25 @@ fun StaccoTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val dynamic = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val scheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         darkTheme -> DarkColors
         else -> LightColors
     }
-    val extra = if (darkTheme) DarkStaccoColors else LightStaccoColors
-    CompositionLocalProvider(LocalStaccoColors provides extra) {
+    val base = if (darkTheme) DarkStaccoColors else LightStaccoColors
+    // The stamp button follows the wallpaper too; breaks and "time to go" keep their own colours.
+    val extra = if (dynamic) {
+        base.copy(workFace = DialFace(lit = scheme.primary, shade = scheme.primary.darker(0.22f), ink = scheme.onPrimary))
+    } else {
+        base
+    }
+    CompositionLocalProvider(
+        LocalStaccoColors provides extra,
+        LocalDarkTheme provides darkTheme,
+        LocalSkyTint provides if (dynamic) scheme.primaryContainer else Color.Unspecified,
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = StaccoTypography,
@@ -52,31 +68,58 @@ fun StaccoTheme(
     }
 }
 
+private val LocalDarkTheme = staticCompositionLocalOf { false }
+
 object StaccoTheme {
     val colors: StaccoColors
         @Composable @ReadOnlyComposable get() = LocalStaccoColors.current
+
+    /** Whether the light or the dark palette is in use. */
+    val dark: Boolean
+        @Composable @ReadOnlyComposable get() = LocalDarkTheme.current
+
+    val skyTint: Color
+        @Composable @ReadOnlyComposable get() = LocalSkyTint.current
 }
 
-/** Whether the light or the dark palette is in use (read from the semantic colours). */
-private val StaccoColors.isDark: Boolean get() = this === DarkStaccoColors
+fun Color.darker(amount: Float): Color = Color(red * (1f - amount), green * (1f - amount), blue * (1f - amount), alpha)
+
+fun Color.lighter(amount: Float): Color =
+    Color(red + (1f - red) * amount, green + (1f - green) * amount, blue + (1f - blue) * amount, alpha)
 
 @Composable
 @ReadOnlyComposable
 fun shiftColor(index: Int): Color {
-    val palette = if (StaccoTheme.colors.isDark) ShiftColorsDark else ShiftColorsLight
+    val palette = if (StaccoTheme.dark) ShiftColorsDark else ShiftColorsLight
     return palette[Math.floorMod(index, palette.size)]
 }
 
 @Composable
 @ReadOnlyComposable
-fun shiftContainer(index: Int): Color = shiftColor(index).copy(alpha = if (StaccoTheme.colors.isDark) 0.24f else 0.18f)
+fun shiftContainer(index: Int): Color = shiftColor(index).copy(alpha = if (StaccoTheme.dark) 0.24f else 0.18f)
 
-/** Springs used across the app: everything moves like it has a little weight. */
+/**
+ * How things move in Stacco. Whatever changes place or size runs on springs, so it can be caught
+ * and turned around at any moment; whatever fades or draws itself runs on a curve.
+ */
 object Motion {
-    fun <T> gentle(): SpringSpec<T> = spring(dampingRatio = 0.85f, stiffness = 320f)
-    fun <T> bouncy(): SpringSpec<T> = spring(dampingRatio = 0.55f, stiffness = 420f)
-    fun <T> snappy(): SpringSpec<T> = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow * 2)
-    fun <T> slow(): SpringSpec<T> = spring(dampingRatio = 0.9f, stiffness = 90f)
+    /** Things that settle: cards, pages, bars. */
+    fun <T> gentle(): SpringSpec<T> = spring(dampingRatio = 0.86f, stiffness = 320f)
+
+    /** Things that pop: badges, checks, the sun. */
+    fun <T> bouncy(): SpringSpec<T> = spring(dampingRatio = 0.52f, stiffness = 420f)
+
+    /** Things that follow the finger: thumbs, indicators. */
+    fun <T> snappy(): SpringSpec<T> = spring(dampingRatio = 0.82f, stiffness = 700f)
+
+    /** Things with weight: the day's ring, the sky. */
+    fun <T> slow(): SpringSpec<T> = spring(dampingRatio = 0.92f, stiffness = 70f)
+
+    /** Starts at once and takes its time to arrive: things that draw themselves. */
+    val Arrive: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+    /** Leaves and arrives softly: long journeys, such as the sun along the ring. */
+    val Travel: Easing = CubicBezierEasing(0.6f, 0f, 0.16f, 1f)
 }
 
 @Composable

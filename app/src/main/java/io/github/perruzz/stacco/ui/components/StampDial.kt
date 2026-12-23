@@ -1,13 +1,5 @@
 package io.github.perruzz.stacco.ui.components
 
-import io.github.perruzz.stacco.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -24,6 +16,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
@@ -42,10 +35,14 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -58,28 +55,40 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.perruzz.stacco.R
+import io.github.perruzz.stacco.ui.theme.DialFace
+import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import io.github.perruzz.stacco.ui.util.Fmt
+import io.github.perruzz.stacco.ui.util.MINUS
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -95,12 +104,30 @@ private const val MIN_OFFSET = -180
 private const val MAX_OFFSET = 60
 private const val RETURN_AFTER_MS = 10_000
 
+/** The bezel: its width and the distance from the button inside it. */
+private val BEZEL_WIDTH = 33.dp
+private val BEZEL_GAP = 5.dp
+
+/**
+ * The number engraved on the bezel's five-minute mark [index] (0–5, clockwise from "now") while it
+ * is turned by [offset] minutes. A turn is thirty minutes, so every mark stands for a value every
+ * half hour: the one shown is the nearest, and it changes while the mark is on the far side, at
+ * six o'clock.
+ */
+internal fun bezelNumber(index: Int, offset: Int): Int {
+    val base = -5 * index
+    return base + 30 * ((offset - base) / 30f).roundToInt()
+}
+
 /**
  * The stamp button with a rotating bezel around it, like a diver's watch.
  *
  * The center is a clock showing the time that will be recorded: now, shifted by the bezel.
  * Each detent is one minute (with a haptic click). Left alone for 10 seconds the bezel springs
  * back and the center shows the current time again. Tapping the center records the stamp.
+ *
+ * On Today it sits inside the day's ring ([inset] is the room the ring takes), and [onTurn] tells
+ * how many minutes it is turned by, so the screen can show what stamping then would mean.
  */
 @Composable
 fun StampDial(
@@ -110,10 +137,13 @@ fun StampDial(
     onStamp: (minutes: Int) -> Unit,
     modifier: Modifier = Modifier,
     nowLabel: String = "",
-    accent: Color = MaterialTheme.colorScheme.primary,
-    onAccent: Color = MaterialTheme.colorScheme.onPrimary,
-    pastColor: Color = Color(0xFFE0A94A),
+    face: DialFace = StaccoTheme.colors.workFace,
+    pastColor: Color = Color(0xFFE9B35A),
     size: Dp = 268.dp,
+    inset: Dp = 0.dp,
+    /** Gently asks to be pressed: before the first stamp and once it is time to go. */
+    inviting: Boolean = false,
+    onTurn: (offset: Int) -> Unit = {},
     describe: (Int) -> String = { Fmt.offset(it) },
 ) {
     val haptics = LocalHapticFeedback.current
@@ -129,6 +159,7 @@ fun StampDial(
     var lastTouch by remember { mutableLongStateOf(0L) }
     var lastAngle by remember { mutableFloatStateOf(0f) }
     val currentStamp by rememberUpdatedState(onStamp)
+    val currentTurn by rememberUpdatedState(onTurn)
 
     // Only a new minute recomposes the dial: the bezel itself turns in the draw phase.
     val offset by remember { derivedStateOf { (rotation.value / DEG_PER_MINUTE).roundToInt() } }
@@ -139,7 +170,10 @@ fun StampDial(
     LaunchedEffect(Unit) {
         snapshotFlow { (rotation.value / DEG_PER_MINUTE).roundToInt() }
             .drop(1)
-            .collect { if (userTurning) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick) }
+            .collect { turned ->
+                if (userTurning) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                currentTurn(turned)
+            }
     }
 
     /**
@@ -185,13 +219,25 @@ fun StampDial(
         scope.launch { rotation.animateTo(target, spring(dampingRatio = 0.7f, stiffness = 500f)) }
     }
 
+    val c = StaccoTheme.colors
+    val dark = StaccoTheme.dark
+    val scheme = MaterialTheme.colorScheme
+    val accent by animateColorAsState(face.lit, tween(500), label = "dial-accent")
+    val shade by animateColorAsState(face.shade, tween(500), label = "dial-shade")
+    val ink by animateColorAsState(face.ink, tween(500), label = "dial-ink")
     val dragGlow by animateFloatAsState(if (dragging) 1f else 0f, tween(300), label = "dial-glow")
-    val shifted = offset != 0
-    val arcColor by animateColorAsState(if (offset < 0) pastColor else accent, label = "dial-arc")
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    val trackDark = MaterialTheme.colorScheme.surfaceContainerHigh
-    val tick = MaterialTheme.colorScheme.onSurfaceVariant
-    val pointer = MaterialTheme.colorScheme.onSurface
+    val markColor by animateColorAsState(if (offset < 0) pastColor else if (dark) scheme.primary else accent, label = "dial-arc")
+    val time = rememberAmbientTime(inviting && !dragging)
+
+    val bezel = remember(dark, scheme) {
+        if (dark) {
+            BezelColors(Color(0xFF212C27), Color(0xFF121A16), Color.White.copy(alpha = 0.13f), scheme.onSurfaceVariant)
+        } else {
+            BezelColors(Color(0xFFFFFFFF), Color(0xFFE6EEE8), Color.White, scheme.onSurfaceVariant)
+        }
+    }
+    val measurer = rememberTextMeasurer(cacheSize = 32)
+    val engraving = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.sp)
 
     // With TalkBack the dial is a slider: swiping up or down moves the time by a minute.
     val dialLabel = stringResource(R.string.a11y_dial)
@@ -220,7 +266,7 @@ fun StampDial(
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                    // The bezel and a little around it; the corners of the square are not the dial.
+                    // The bezel, the ring and a little around them; the corners of the square are not the dial.
                     val reach = minOf(this.size.width, this.size.height) / 2f + 4.dp.toPx()
                     fun angleOf(p: Offset) = (atan2(p.y - center.y, p.x - center.x) * 180f / PI.toFloat())
                     fun turnTo(position: Offset) {
@@ -264,130 +310,141 @@ fun StampDial(
                     }
                 },
         ) {
-            val outer = this.size.minDimension / 2f - 6.dp.toPx()
-            val bezelWidth = 30.dp.toPx()
-            val inner = outer - bezelWidth
-            val mid = (outer + inner) / 2f
-            val c = center
+            val outer = this.size.minDimension / 2f - inset.toPx() - 2.dp.toPx()
+            val width = BEZEL_WIDTH.toPx()
+            val inner = outer - width
             val angle = rotation.value + spin.value
 
-            // Soft glow while turning
+            // The wave that asks to be pressed, over and over.
+            if (inviting && !dragging) {
+                val wave = (time.value / 2.8f) % 1f
+                drawCircle(
+                    accent.copy(alpha = 0.34f * (1f - wave) * (1f - wave)),
+                    radius = outer + 26.dp.toPx() * wave,
+                    style = Stroke(width = 7.dp.toPx() * (1f - wave) + 1f),
+                )
+            }
+
+            drawBezel(center, outer, width, bezel, if (dark) 0.45f else 0.13f)
             if (dragGlow > 0f) {
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(accent.copy(alpha = 0.28f * dragGlow), Color.Transparent),
-                        center = c,
-                        radius = outer + 18.dp.toPx(),
+                    Brush.radialGradient(
+                        0.80f to accent.copy(alpha = 0f),
+                        0.90f to accent.copy(alpha = 0.40f * dragGlow),
+                        1f to accent.copy(alpha = 0f),
+                        center = center,
+                        radius = outer + 15.dp.toPx(),
                     ),
-                    radius = outer + 18.dp.toPx(),
-                    center = c,
+                    radius = outer + 15.dp.toPx(),
                 )
             }
 
-            // Bezel body with a metallic sheen that turns with it
-            rotate(angle, c) {
-                drawCircle(
-                    brush = Brush.sweepGradient(
-                        listOf(track, trackDark, track, trackDark, track),
-                        center = sweepCenter(c),
-                    ),
-                    radius = mid,
-                    center = c,
-                    style = Stroke(width = bezelWidth),
-                )
-                // Knurled grip on the outer edge
-                val knurls = 96
-                for (i in 0 until knurls) {
-                    val a = (i * 360f / knurls) * (PI.toFloat() / 180f)
-                    val r1 = outer - 7.dp.toPx()
-                    drawLine(
-                        color = tick.copy(alpha = 0.30f),
-                        start = Offset(c.x + r1 * cos(a), c.y + r1 * sin(a)),
-                        end = Offset(c.x + outer * cos(a), c.y + outer * sin(a)),
-                        strokeWidth = 1.2.dp.toPx(),
-                    )
-                }
-                // Minute ticks, a long one every five minutes
-                val ticks = (360f / DEG_PER_MINUTE).toInt()
-                for (i in 0 until ticks) {
-                    val a = (i * DEG_PER_MINUTE - 90f) * (PI.toFloat() / 180f)
-                    val long = i % 5 == 0
-                    val r0 = inner + 6.dp.toPx()
-                    val r1 = r0 + if (long) 11.dp.toPx() else 6.dp.toPx()
-                    drawLine(
-                        color = tick.copy(alpha = if (long) 0.75f else 0.4f),
-                        start = Offset(c.x + r0 * cos(a), c.y + r0 * sin(a)),
-                        end = Offset(c.x + r1 * cos(a), c.y + r1 * sin(a)),
-                        strokeWidth = (if (long) 2.4f else 1.4f).dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
+            rotate(angle, center) {
+                drawTicks(center, outer, bezel.ink)
+                for (index in 0 until 6) {
+                    val number = bezelNumber(index, offset)
+                    rotate(index * 60f, center) {
+                        if (number == 0) {
+                            drawCircle(markColor, radius = 4.6.dp.toPx(), center = Offset(center.x, center.y - outer + width * 0.62f))
+                        } else {
+                            val text = measurer.measure("${if (number < 0) MINUS else "+"}${abs(number)}", engraving)
+                            drawText(
+                                text,
+                                bezel.ink.copy(alpha = 0.82f),
+                                Offset(center.x - text.size.width / 2f, center.y - outer + width * 0.62f - text.size.height / 2f),
+                            )
+                        }
+                    }
                 }
             }
 
-            // How far from "now": an arc from the zero mark to the pointer
+            // How far from "now": an arc from the zero mark to the pointer.
             val sweep = rotation.value.coerceIn(-359f, 359f)
             if (abs(sweep) > 0.5f) {
+                val r = inner + 1.5.dp.toPx()
                 drawArc(
-                    color = arcColor.copy(alpha = 0.85f),
+                    color = markColor,
                     startAngle = -90f,
                     sweepAngle = sweep,
                     useCenter = false,
-                    topLeft = Offset(c.x - (inner + 3.dp.toPx()), c.y - (inner + 3.dp.toPx())),
-                    size = Size((inner + 3.dp.toPx()) * 2, (inner + 3.dp.toPx()) * 2),
+                    topLeft = Offset(center.x - r, center.y - r),
+                    size = Size(r * 2, r * 2),
                     style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
-            // The "now" mark travelling with the bezel
-            val zero = (-90f + angle) * (PI.toFloat() / 180f)
-            drawCircle(accent, radius = 4.5.dp.toPx(), center = Offset(c.x + mid * cos(zero), c.y + mid * sin(zero)))
 
-            // Fixed pointer at 12 o'clock
-            drawPointer(c, outer, pointer)
-
-            // Countdown before the bezel goes back home
+            // Countdown before the bezel goes back home, along its outer edge.
             if (countdown.value > 0f) {
+                val r = outer - 1.dp.toPx()
                 drawArc(
-                    color = accent.copy(alpha = 0.55f),
+                    color = markColor.copy(alpha = 0.65f),
                     startAngle = -90f,
                     sweepAngle = 360f * (1f - countdown.value),
                     useCenter = false,
-                    topLeft = Offset(c.x - (inner - 6.dp.toPx()), c.y - (inner - 6.dp.toPx())),
-                    size = Size((inner - 6.dp.toPx()) * 2, (inner - 6.dp.toPx()) * 2),
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+                    topLeft = Offset(center.x - r, center.y - r),
+                    size = Size(r * 2, r * 2),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
 
             // Ripple after a stamp
             if (burst.value > 0f && burst.value < 1f) {
                 drawCircle(
-                    color = accent.copy(alpha = 0.45f * (1f - burst.value)),
-                    radius = inner * (0.6f + 0.9f * burst.value),
-                    center = c,
-                    style = Stroke(width = 6.dp.toPx() * (1f - burst.value)),
+                    color = accent.copy(alpha = 0.5f * (1f - burst.value)),
+                    radius = inner * (0.9f + 0.75f * burst.value),
+                    style = Stroke(width = 10.dp.toPx() * (1f - burst.value)),
                 )
             }
+
+            // The fixed pointer at 12 o'clock, a beak of the button.
+            drawBeak(center, inner - BEZEL_GAP.toPx(), accent)
         }
 
         // The stamp button in the middle
         val interaction = remember { MutableInteractionSource() }
-        val buttonSize = size - 30.dp * 2 - 32.dp
+        val buttonSize = size - (inset + 2.dp + BEZEL_WIDTH + BEZEL_GAP) * 2
+        val second = nowSeconds % 60
         Box(
             modifier = Modifier
                 .size(buttonSize)
-                .pressScale(interaction, 0.92f)
-                .shadow(14.dp, CircleShape, ambientColor = accent, spotColor = accent)
+                .pressScale(interaction, 0.93f)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(lerpLight(accent), accent, lerpDark(accent))))
-                .bouncyClickable(haptic = false, pressed = 0.94f) {
+                .drawBehind {
+                    drawRect(Brush.linearGradient(listOf(accent, shade), start = Offset(size.toPx() * 0.12f, 0f), end = Offset(this.size.width * 0.8f, this.size.height)))
+                    // Light falling on it from the upper left.
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0f)),
+                            center = Offset(this.size.width * 0.30f, this.size.height * 0.16f),
+                            radius = this.size.width * 0.62f,
+                        ),
+                    )
+                    // The seconds run along the rim.
+                    val r = this.size.minDimension / 2f - 7.dp.toPx()
+                    drawCircle(ink.copy(alpha = 0.13f), radius = r, style = Stroke(1.5.dp.toPx()))
+                    if (offset == 0) {
+                        drawArc(
+                            ink.copy(alpha = 0.45f),
+                            startAngle = -90f,
+                            sweepAngle = second * 6f,
+                            useCenter = false,
+                            topLeft = Offset(center.x - r, center.y - r),
+                            size = Size(r * 2, r * 2),
+                            style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                        drawCircle(ink.copy(alpha = 0.95f), radius = 2.6.dp.toPx(), center = pointOn(center, r, second / 60f))
+                    }
+                }
+                .clickable(interactionSource = interaction, indication = ripple(color = Color.White)) {
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     currentStamp(stampMinutes)
                     scope.launch {
                         burst.snapTo(0f)
-                        burst.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+                        burst.animateTo(1f, tween(750, easing = FastOutSlowInEasing))
                         burst.snapTo(0f)
                     }
                     scope.launch {
-                        spin.animateTo(-360f, tween(900, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+                        spin.animateTo(-360f, tween(1000, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
                         spin.snapTo(0f)
                     }
                     returnHome(stiffness = 200f)
@@ -395,20 +452,22 @@ fun StampDial(
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icon, contentDescription = null, tint = onAccent, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.height(2.dp))
+                Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     actionLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = onAccent.copy(alpha = 0.92f),
+                    color = ink,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    softWrap = false,
+                    autoSize = fitOneLine(MaterialTheme.typography.labelLarge),
+                    modifier = Modifier.padding(horizontal = 14.dp),
                 )
                 RollingText(
                     Fmt.time(stampMinutes),
-                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = onAccent,
+                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 40.sp, lineHeight = 46.sp),
+                    color = ink,
                 )
                 AnimatedContent(
                     targetState = if (offset == 0) nowLabel else describe(offset),
@@ -416,15 +475,16 @@ fun StampDial(
                     label = "dial-chip",
                 ) { label ->
                     if (label.isNotEmpty()) {
+                        val past = offset < 0
                         Text(
                             label,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (offset < 0) Color(0xFF2B1D07) else onAccent,
+                            color = if (past) Color(0xFF2B1D07) else ink,
                             maxLines = 1,
                             modifier = Modifier
-                                .padding(top = 4.dp)
-                                .background(if (offset < 0) pastColor.copy(alpha = 0.95f) else onAccent.copy(alpha = if (shifted) 0.28f else 0.18f), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                                .padding(top = 2.dp)
+                                .background(if (past) pastColor else ink.copy(alpha = if (offset > 0) 0.28f else 0.16f), CircleShape)
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
                         )
                     } else {
                         Spacer(Modifier.height(4.dp))
@@ -434,48 +494,87 @@ fun StampDial(
         }
 
         // Fine adjustment, also handy with TalkBack
+        val soft = IconButtonDefaults.filledTonalIconButtonColors(containerColor = c.card, contentColor = scheme.onSurface)
         FilledTonalIconButton(
             onClick = { nudge(-1) },
+            colors = soft,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .minimumInteractiveComponentSize()
-                .size(40.dp)
-                .graphicsLayer { alpha = 0.9f },
-        ) { Icon(Icons.Rounded.Remove, contentDescription = describe(-1), modifier = Modifier.size(18.dp)) }
+                .size(42.dp),
+        ) { Icon(Icons.Rounded.Remove, contentDescription = describe(-1), modifier = Modifier.size(20.dp)) }
         FilledTonalIconButton(
             onClick = { nudge(1) },
+            colors = soft,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .minimumInteractiveComponentSize()
-                .size(40.dp)
-                .graphicsLayer { alpha = 0.9f },
-        ) { Icon(Icons.Rounded.Add, contentDescription = describe(1), modifier = Modifier.size(18.dp)) }
+                .size(42.dp),
+        ) { Icon(Icons.Rounded.Add, contentDescription = describe(1), modifier = Modifier.size(20.dp)) }
     }
 }
 
-private fun DrawScope.drawPointer(c: Offset, outer: Float, color: Color) {
-    val tipY = c.y - outer + 2.dp.toPx()
-    val w = 8.dp.toPx()
-    val h = 10.dp.toPx()
+private class BezelColors(val light: Color, val dim: Color, val edge: Color, val ink: Color)
+
+/** The bezel's body: a matte ring lit from above, with a soft shadow under it. */
+private fun DrawScope.drawBezel(c: Offset, outer: Float, width: Float, colors: BezelColors, shadow: Float) {
+    val drop = 9.dp.toPx()
+    val spread = outer + 22.dp.toPx()
+    drawCircle(
+        Brush.radialGradient(
+            0.55f to Color(0xFF06281C).copy(alpha = shadow),
+            (outer / spread) to Color(0xFF06281C).copy(alpha = shadow * 0.7f),
+            1f to Color.Transparent,
+            center = Offset(c.x, c.y + drop),
+            radius = spread,
+        ),
+        radius = spread,
+        center = Offset(c.x, c.y + drop),
+    )
+    drawCircle(
+        Brush.linearGradient(listOf(colors.light, colors.dim), start = Offset(c.x - outer * 0.5f, c.y - outer), end = Offset(c.x + outer * 0.5f, c.y + outer)),
+        radius = outer,
+        center = c,
+    )
+    drawCircle(
+        Brush.verticalGradient(listOf(colors.edge, colors.edge.copy(alpha = 0f)), startY = c.y - outer, endY = c.y + outer * 0.6f),
+        radius = outer - 0.5.dp.toPx(),
+        center = c,
+        style = Stroke(1.dp.toPx()),
+    )
+    // The step down to the button.
+    drawCircle(
+        Brush.verticalGradient(listOf(Color(0xFF06281C).copy(alpha = shadow * 0.9f), Color.Transparent), startY = c.y - outer + width, endY = c.y + outer),
+        radius = outer - width,
+        center = c,
+    )
+}
+
+/** Engraved ticks: one every half minute, longer on the minute; the five minutes have their numbers. */
+private fun DrawScope.drawTicks(c: Offset, outer: Float, ink: Color) {
+    val edge = outer - 4.dp.toPx()
+    fun ring(from: Int, step: Int, length: Float): List<Offset> = buildList(240 / step) {
+        for (i in from until 60 step step) {
+            val a = (i * 6f - 90f) * (PI.toFloat() / 180f)
+            val x = cos(a)
+            val y = sin(a)
+            add(Offset(c.x + edge * x, c.y + edge * y))
+            add(Offset(c.x + (edge - length) * x, c.y + (edge - length) * y))
+        }
+    }
+    drawPoints(ring(1, 2, 3.5.dp.toPx()), PointMode.Lines, ink.copy(alpha = 0.26f), strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+    drawPoints(ring(0, 2, 6.dp.toPx()), PointMode.Lines, ink.copy(alpha = 0.52f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawBeak(c: Offset, r: Float, color: Color) {
+    val half = 9.dp.toPx()
+    val base = c.y - r + 4.dp.toPx()
     val path = Path().apply {
-        moveTo(c.x, tipY + h)
-        lineTo(c.x - w / 2f, tipY - 2.dp.toPx())
-        lineTo(c.x + w / 2f, tipY - 2.dp.toPx())
+        moveTo(c.x - half, base)
+        lineTo(c.x, c.y - r - 6.dp.toPx())
+        lineTo(c.x + half, base)
         close()
     }
     drawPath(path, color)
+    drawPath(path, color, style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round))
 }
-
-private fun lerpLight(color: Color): Color = Color(
-    red = color.red + (1f - color.red) * 0.16f,
-    green = color.green + (1f - color.green) * 0.16f,
-    blue = color.blue + (1f - color.blue) * 0.16f,
-    alpha = 1f,
-)
-
-private fun lerpDark(color: Color): Color = Color(
-    red = color.red * 0.72f,
-    green = color.green * 0.72f,
-    blue = color.blue * 0.72f,
-    alpha = 1f,
-)

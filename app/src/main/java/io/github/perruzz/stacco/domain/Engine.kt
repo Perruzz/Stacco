@@ -60,6 +60,17 @@ data class TodaySnapshot(
      */
     fun secondsTo(minutes: Int): Int = minutes * 60 - nowSeconds - clockShift(date, nowMinutes, minutes) * 60
 
+    /**
+     * How much of the working day is behind, to the hundredth (1 once it is over): the small rings
+     * of the navigation bar, the calendar and the widget. Null when no day is under way.
+     */
+    val dayShare: Float? get() {
+        val entry = record.entry ?: return null
+        if (projection.phase == DayPhase.DONE) return 1f
+        val exit = targetExit?.takeIf { it > entry } ?: return null
+        return ((nowMinutes - entry) * 100 / (exit - entry)).coerceIn(0, 100) / 100f
+    }
+
     /** A recent day whose exit was never stamped (it stays out of the hour bank until fixed). */
     val missingExit: LocalDate? get() = Engine.missingExit(data, date)
 
@@ -68,6 +79,19 @@ data class TodaySnapshot(
 }
 
 enum class DayFix { MISSING_EXIT, INCONSISTENT }
+
+/** What a stamp not made yet would mean (see [Engine.whatIf]). */
+data class WhatIf(
+    val slot: StampSlot,
+    /** The time of the stamp, in minutes of the working day. */
+    val minutes: Int,
+    /** When the day would end: null for the exit itself, on extra days and with stamps that do not add up. */
+    val exit: Int?,
+    /** For the start of a break: when the minimum one would be over. */
+    val returnFrom: Int?,
+    /** For the exit: what the day would bring to the hour bank. */
+    val delta: Int?,
+)
 
 /** On-call duty as Today shows it. */
 data class OnCallState(
@@ -201,22 +225,7 @@ object Engine {
         val date = active.date
         val calendar = WorkCalendar.from(data)
         val record = data.days[date.toString()] ?: DayRecord.EMPTY
-        val required = calendar.required(date)
-        val projected = DayCalculator.project(
-            r = Rounding.counted(record, data.work.rounding),
-            rules = calendar.breakRules(date),
-            required = required,
-            minimum = calendar.minimum(date),
-            bankBefore = ledger.balanceBeforeToday,
-            now = active.minutes,
-            plannedStart = calendar.plannedStart(date),
-            plannedEnd = calendar.plannedEnd(date),
-            covered = calendar.covered(date) > 0,
-            recovering = OnCall.recoveryHeld(calendar, date) > 0,
-            clockShift = { from, to -> clockShift(date, from, to) },
-        )
-        // A finished day reads the same as in the calendar and the bank (daylight saving included).
-        val projection = if (projected.result != null) projected.copy(result = calendar.result(date)) else projected
+        val projection = project(data, calendar, date, record, ledger.balanceBeforeToday, active.minutes)
         val todayDone = projection.phase == DayPhase.DONE || !calendar.isScheduled(date)
         val alerts = AlertPlanner.plan(
             balance = ledger.balance,
@@ -244,6 +253,53 @@ object Engine {
             smartUsed = calendar.smartUsed(smartRange),
             data = data,
             onCall = if (data.onCall.enabled) onCall(data, now, recovery, calendar, date, todayDone) else null,
+        )
+    }
+
+    /** The day of [date] as it stands with [record] at [minutes], on the rules in force that day. */
+    private fun project(
+        data: StaccoData,
+        calendar: WorkCalendar,
+        date: LocalDate,
+        record: DayRecord,
+        bankBefore: Int,
+        minutes: Int,
+    ): DayProjection {
+        val projected = DayCalculator.project(
+            r = Rounding.counted(record, data.work.rounding),
+            rules = calendar.breakRules(date),
+            required = calendar.required(date),
+            minimum = calendar.minimum(date),
+            bankBefore = bankBefore,
+            now = minutes,
+            plannedStart = calendar.plannedStart(date),
+            plannedEnd = calendar.plannedEnd(date),
+            covered = calendar.covered(date) > 0,
+            recovering = OnCall.recoveryHeld(calendar, date) > 0,
+            clockShift = { from, to -> clockShift(date, from, to) },
+        )
+        // A finished day reads the same as in the calendar and the bank (daylight saving included).
+        return if (projected.result != null) projected.copy(result = calendar.result(date)) else projected
+    }
+
+    /**
+     * What the day of [s] would become with [slot] stamped at [minutes]: the same calculation as the
+     * real stamp, with nothing saved. The dial asks it at every minute it turns by.
+     */
+    fun whatIf(s: TodaySnapshot, slot: StampSlot, minutes: Int): WhatIf {
+        val at = normalizeStamp(s.record, slot, minutes)
+        val record = s.record.with(slot, at)
+        val data = s.data.copy(days = s.data.days + (s.date.toString() to record))
+        val calendar = WorkCalendar.from(data)
+        val rules = calendar.breakRules(s.date)
+        val projection = project(data, calendar, s.date, record, s.ledger.balanceBeforeToday, s.nowMinutes)
+        val counts = projection.isValid && projection.required > 0
+        return WhatIf(
+            slot = slot,
+            minutes = at,
+            exit = projection.targetExit(data.notifications.exitTarget).takeIf { counts && slot != StampSlot.EXIT },
+            returnFrom = if (slot == StampSlot.BREAK_OUT && rules.min > 0) at + rules.min else null,
+            delta = if (slot == StampSlot.EXIT) calendar.result(s.date)?.delta else null,
         )
     }
 

@@ -1,5 +1,6 @@
 package io.github.perruzz.stacco.ui.settings
 
+import io.github.perruzz.stacco.ui.components.Segments
 import io.github.perruzz.stacco.ui.components.rememberSway
 import io.github.perruzz.stacco.ui.components.readableWidth
 import io.github.perruzz.stacco.ui.components.AdaptiveRow
@@ -70,7 +71,7 @@ import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -98,9 +99,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -146,9 +144,6 @@ import io.github.perruzz.stacco.ui.components.DayOfYearPickerDialog
 import io.github.perruzz.stacco.ui.components.DurationPickerDialog
 import io.github.perruzz.stacco.ui.components.MorphBadge
 import io.github.perruzz.stacco.ui.components.SectionLabel
-import io.github.perruzz.stacco.ui.components.SegmentLabel
-import io.github.perruzz.stacco.ui.components.SegmentPadding
-import io.github.perruzz.stacco.ui.components.SegmentRowModifier
 import io.github.perruzz.stacco.ui.components.StaccoCard
 import io.github.perruzz.stacco.ui.components.StaccoDialog
 import io.github.perruzz.stacco.ui.components.TextInputDialog
@@ -163,10 +158,24 @@ import io.github.perruzz.stacco.ui.util.Fmt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.semantics.paneTitle
+import io.github.perruzz.stacco.ui.components.DialogFor
+import io.github.perruzz.stacco.ui.components.StaccoMark
+import io.github.perruzz.stacco.ui.theme.Motion
+import io.github.perruzz.stacco.ui.theme.SunTimes
+import io.github.perruzz.stacco.ui.theme.skyAt
 import java.time.DayOfWeek
 import java.time.LocalDate
 
 private enum class DurationField { DAILY, MINIMUM, MIN_BREAK, BALANCE }
+
 
 @Composable
 fun SettingsScreen(viewModel: MainViewModel) {
@@ -189,6 +198,8 @@ fun SettingsScreen(viewModel: MainViewModel) {
     var editingShift by remember { mutableStateOf<ShiftTemplate?>(null) }
     var addingShift by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableStateOf(SettingsPage.INDEX) }
+    val indexScroll = rememberScrollState()
     LifecycleResumeEffect(Unit) {
         refresh++
         onPauseOrDispose { }
@@ -233,126 +244,154 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val work = pendingSchedule?.let { data.work.withSchedule(it) } ?: data.work
 
     Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .readableWidth()
-                .padding(start = 20.dp, end = 20.dp, top = top + 12.dp, bottom = bottom + 120.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            var i = 0
-            Appear(i++) { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() }) }
-
-            Appear(i++) {
-                StaccoCard {
-                    SectionLabel(stringResource(R.string.settings_profile))
-                    SettingRow(
-                        icon = Icons.Rounded.Badge,
-                        title = stringResource(R.string.settings_name),
-                        subtitle = data.profile.name.ifBlank { stringResource(R.string.settings_name_empty) },
-                        onClick = { editingName = true },
-                    )
-                }
-            }
-
-            Appear(i++) {
-                val defaults = defaultShifts()
-                WorkModeCard(
-                    mode = work.mode,
-                    onChange = { mode ->
-                        if (mode == WorkMode.SHIFTS && data.work.shifts.isEmpty()) update { it.copy(work = it.work.copy(shifts = defaults)) }
-                        viewModel.editSchedule { it.copy(mode = mode) }
-                    },
-                )
-            }
-
-            if (data.scheduleHistory.isNotEmpty()) {
-                Appear(i++) {
-                    StaccoCard {
-                        SettingRow(
-                            icon = Icons.Rounded.History,
-                            title = stringResource(R.string.schedule_history),
-                            subtitle = ScheduleHistory.currentSince(data.scheduleHistory)
-                                ?.let { stringResource(R.string.schedule_history_since, Fmt.dayMonthYear(it)) },
-                            onClick = { showingHistory = true },
-                        )
-                    }
-                }
-            }
-
-            Appear(i++) {
-                AnimatedContent(
-                    targetState = work.mode,
-                    transitionSpec = {
-                        (fadeIn(tween(300, delayMillis = 120)) + slideInVertically(spring(dampingRatio = 0.85f, stiffness = 300f)) { it / 6 }) togetherWith
-                            (fadeOut(tween(150)) + slideOutVertically(tween(200)) { -it / 8 }) using
-                            SizeTransform(clip = false)
-                    },
-                    label = "work-mode",
-                ) { mode ->
-                    if (mode == WorkMode.SHIFTS) {
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            StaccoCard {
-                                SectionLabel(stringResource(R.string.settings_shifts))
-                                Text(
-                                    stringResource(R.string.settings_shifts_sub),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
-                                )
-                                ShiftList(
-                                    shifts = work.shifts,
-                                    onEdit = { editingShift = it },
-                                    onAdd = { addingShift = true },
-                                )
-                            }
-                            StaccoCard { HolidaySection(work, onPatron = { editingPatron = true }, onChange = changeWork) }
+        SettingsPages(page, onBack = { page = SettingsPage.INDEX }) { shown ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    // TalkBack says where it is as the page comes in.
+                    .let { m -> stringResource(shown.title).let { title -> m.semantics { paneTitle = title } } }
+                    .verticalScroll(if (shown == SettingsPage.INDEX) indexScroll else rememberScrollState())
+                    .readableWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = top + 10.dp, bottom = bottom + 124.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                PageTitle(shown, onBack = { page = SettingsPage.INDEX })
+                when (shown) {
+                    SettingsPage.INDEX -> {
+                        ProfileCard(data, work, onEdit = { editingName = true })
+                        IndexCard(stringResource(R.string.settings_group_work)) {
+                            IndexRow(SettingsPage.WORK, Icons.Rounded.Schedule, MaterialTheme.colorScheme.primary, if (work.mode == WorkMode.SHIFTS) pluralStringResource(R.plurals.ob_summary_shifts, work.shifts.size, work.shifts.size) else scheduleSummary(work.schedule)) { page = it }
+                            IndexRow(
+                                SettingsPage.RULES,
+                                Icons.Rounded.Coffee,
+                                StaccoTheme.colors.lunch,
+                                stringResource(R.string.settings_sum_break, Fmt.duration(work.minBreakMinutes)) + " · " +
+                                    if (work.rounding.enabled) stringResource(R.string.settings_sum_rounding, work.rounding.stepMinutes) else stringResource(R.string.settings_sum_no_rounding),
+                            ) { page = it }
+                            IndexRow(SettingsPage.BANK, Icons.Rounded.Savings, StaccoTheme.colors.positive, bankSummary(ledger.balance, data.bank.positiveExpiry)) { page = it }
+                            IndexRow(
+                                SettingsPage.VACATION,
+                                DayType.VACATION.icon,
+                                StaccoTheme.colors.vacation,
+                                if (data.vacation.annualMinutes > 0) stringResource(R.string.settings_sum_vacation, Fmt.duration(data.vacation.annualMinutes)) else stringResource(R.string.settings_sum_unset),
+                            ) { page = it }
+                            IndexRow(
+                                SettingsPage.SMART,
+                                Icons.Rounded.Home,
+                                StaccoTheme.colors.smart,
+                                stringResource(if (data.smart.period == SmartPeriod.MONTH) R.string.settings_sum_smart_month else R.string.settings_sum_smart_week, data.smart.allowance),
+                            ) { page = it }
+                            IndexRow(SettingsPage.ON_CALL, OnCallIcon, StaccoTheme.colors.onCall, stringResource(if (data.onCall.enabled) R.string.settings_sum_on else R.string.settings_sum_off)) { page = it }
                         }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            StaccoCard {
-                                SectionLabel(stringResource(R.string.settings_work))
-                                SettingRow(
-                                    icon = Icons.Rounded.Schedule,
-                                    title = stringResource(R.string.settings_daily),
-                                    subtitle = stringResource(R.string.settings_daily_sub),
-                                    value = Fmt.duration(work.dailyMinutes),
-                                    onClick = { editingDuration = DurationField.DAILY },
-                                )
-                                SettingRow(
-                                    icon = Icons.Rounded.HourglassBottom,
-                                    title = stringResource(R.string.settings_minimum),
-                                    subtitle = stringResource(R.string.settings_minimum_sub, Fmt.duration((work.dailyMinutes - work.minDailyMinutes).coerceAtLeast(0))),
-                                    value = Fmt.duration(work.minDailyMinutes),
-                                    onClick = { editingDuration = DurationField.MINIMUM },
-                                )
-                                SettingRow(
-                                    icon = Icons.Rounded.ViewWeek,
-                                    title = stringResource(R.string.settings_daily_by_day),
-                                    subtitle = weekHoursSummary(work),
-                                    onClick = { editingWeek = true },
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(stringResource(R.string.settings_workdays), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-                                val first = remember { io.github.perruzz.stacco.domain.Engine.firstDayOfWeek() }
-                                WeekdayToggles(
-                                    selected = work.workDays,
-                                    order = (0 until 7).map { first.plus(it.toLong()).value },
-                                    labels = { Fmt.weekdayInitials(DayOfWeek.of(it)) },
-                                    onToggle = { day ->
-                                        viewModel.editSchedule { schedule ->
-                                            // The last working day cannot be removed: a schedule needs at least one.
-                                            val days = schedule.workDays.toMutableSet().apply { if (!add(day) && size > 1) remove(day) }
-                                            schedule.copy(workDays = days)
-                                        }
-                                    },
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                HolidaySection(work, onPatron = { editingPatron = true }, onChange = changeWork)
+                        IndexCard(stringResource(R.string.settings_group_app)) {
+                            val active = buildList {
+                                if (data.notifications.exitReminder) add(stringResource(R.string.settings_exit_reminder))
+                                if (data.notifications.liveNotification) add(stringResource(R.string.settings_live))
+                                if (data.notifications.bankAlerts) add(stringResource(R.string.settings_bank_alerts))
                             }
+                            IndexRow(
+                                SettingsPage.NOTIFICATIONS,
+                                Icons.Rounded.NotificationsActive,
+                                if (notificationsGranted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                if (!notificationsGranted) stringResource(R.string.settings_sum_blocked) else active.joinToString(" · ").ifEmpty { stringResource(R.string.settings_sum_none_on) },
+                            ) { page = it }
+                            IndexRow(SettingsPage.LOOK, Icons.Rounded.Palette, StaccoTheme.colors.holiday, stringResource(data.appearance.theme.label)) { page = it }
+                            IndexRow(SettingsPage.DATA, Icons.Rounded.Upload, MaterialTheme.colorScheme.tertiary, stringResource(R.string.settings_sum_data)) { page = it }
+                            IndexRow(SettingsPage.ABOUT, Icons.Rounded.AutoAwesome, StaccoTheme.colors.travel, stringResource(R.string.about_version, BuildConfig.VERSION_NAME)) { page = it }
+                        }
+                        DonateCard(onClick = { openUrl(context, Links.DONATE) })
+                    }
+
+                    SettingsPage.WORK -> {
+                        val defaults = defaultShifts()
+                        WorkModeCard(
+                            mode = work.mode,
+                            onChange = { mode ->
+                                if (mode == WorkMode.SHIFTS && data.work.shifts.isEmpty()) update { it.copy(work = it.work.copy(shifts = defaults)) }
+                                viewModel.editSchedule { it.copy(mode = mode) }
+                            },
+                        )
+                        AnimatedContent(
+                            targetState = work.mode,
+                            transitionSpec = {
+                                (fadeIn(tween(300, delayMillis = 120)) + slideInVertically(spring(dampingRatio = 0.85f, stiffness = 300f)) { it / 6 }) togetherWith
+                                    (fadeOut(tween(150)) + slideOutVertically(tween(200)) { -it / 8 }) using
+                                    SizeTransform(clip = false)
+                            },
+                            label = "work-mode",
+                        ) { mode ->
+                            if (mode == WorkMode.SHIFTS) {
+                                StaccoCard {
+                                    SectionLabel(stringResource(R.string.settings_shifts))
+                                    Text(
+                                        stringResource(R.string.settings_shifts_sub),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                                    )
+                                    ShiftList(
+                                        shifts = work.shifts,
+                                        onEdit = { editingShift = it },
+                                        onAdd = { addingShift = true },
+                                    )
+                                }
+                            } else {
+                                StaccoCard {
+                                    SettingRow(
+                                        icon = Icons.Rounded.Schedule,
+                                        title = stringResource(R.string.settings_daily),
+                                        subtitle = stringResource(R.string.settings_daily_sub),
+                                        value = Fmt.duration(work.dailyMinutes),
+                                        onClick = { editingDuration = DurationField.DAILY },
+                                    )
+                                    SettingRow(
+                                        icon = Icons.Rounded.HourglassBottom,
+                                        title = stringResource(R.string.settings_minimum),
+                                        subtitle = stringResource(R.string.settings_minimum_sub, Fmt.duration((work.dailyMinutes - work.minDailyMinutes).coerceAtLeast(0))),
+                                        value = Fmt.duration(work.minDailyMinutes),
+                                        onClick = { editingDuration = DurationField.MINIMUM },
+                                    )
+                                    SettingRow(
+                                        icon = Icons.Rounded.ViewWeek,
+                                        title = stringResource(R.string.settings_daily_by_day),
+                                        subtitle = weekHoursSummary(work),
+                                        onClick = { editingWeek = true },
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(stringResource(R.string.settings_workdays), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+                                    val first = remember { io.github.perruzz.stacco.domain.Engine.firstDayOfWeek() }
+                                    WeekdayToggles(
+                                        selected = work.workDays,
+                                        order = (0 until 7).map { first.plus(it.toLong()).value },
+                                        labels = { Fmt.weekdayInitials(DayOfWeek.of(it)) },
+                                        onToggle = { day ->
+                                            viewModel.editSchedule { schedule ->
+                                                // The last working day cannot be removed: a schedule needs at least one.
+                                                val days = schedule.workDays.toMutableSet().apply { if (!add(day) && size > 1) remove(day) }
+                                                schedule.copy(workDays = days)
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        StaccoCard { HolidaySection(work, onPatron = { editingPatron = true }, onChange = changeWork) }
+                        if (data.scheduleHistory.isNotEmpty()) {
                             StaccoCard {
-                                SectionLabel(stringResource(R.string.settings_break))
+                                SettingRow(
+                                    icon = Icons.Rounded.History,
+                                    title = stringResource(R.string.schedule_history),
+                                    subtitle = ScheduleHistory.currentSince(data.scheduleHistory)
+                                        ?.let { stringResource(R.string.schedule_history_since, Fmt.dayMonthYear(it)) },
+                                    onClick = { showingHistory = true },
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsPage.RULES -> {
+                        if (work.mode == WorkMode.FIXED) {
+                            StaccoCard {
                                 SettingRow(
                                     icon = Icons.Rounded.Coffee,
                                     title = stringResource(R.string.settings_min_break),
@@ -363,286 +402,234 @@ fun SettingsScreen(viewModel: MainViewModel) {
                                 )
                             }
                         }
-                    }
-                }
-            }
-
-            Appear(i++) {
-                StaccoCard {
-                    RoundingSection(work.rounding) { rules -> update { it.copy(work = it.work.copy(rounding = rules)) } }
-                }
-            }
-
-            Appear(i++) {
-                StaccoCard {
-                    SectionLabel(stringResource(R.string.settings_bank))
-                    SettingRow(
-                        icon = Icons.Rounded.Savings,
-                        title = stringResource(R.string.settings_balance),
-                        subtitle = stringResource(R.string.settings_balance_sub),
-                        value = Fmt.duration(ledger.balance, signed = true),
-                        tint = deltaColor(ledger.balance).takeIf { ledger.balance != 0 } ?: MaterialTheme.colorScheme.primary,
-                        onClick = { editingDuration = DurationField.BALANCE },
-                    )
-                    SettingRow(
-                        icon = Icons.Rounded.HourglassTop,
-                        title = stringResource(R.string.settings_expiry),
-                        subtitle = stringResource(R.string.settings_expiry_sub),
-                        value = stringResource(data.bank.positiveExpiry.label),
-                        onClick = { choosingExpiry = true },
-                    )
-                    SwitchRow(
-                        icon = Icons.AutoMirrored.Rounded.TrendingDown,
-                        title = stringResource(R.string.settings_negative),
-                        subtitle = stringResource(R.string.settings_negative_sub),
-                        checked = data.bank.negativeMustBeRecovered,
-                        tint = StaccoTheme.colors.negative,
-                        onCheckedChange = { on -> update { it.copy(bank = it.bank.copy(negativeMustBeRecovered = on)) } },
-                    )
-                    AnimatedVisibility(data.bank.negativeMustBeRecovered, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                        Column(Modifier.padding(start = 54.dp, bottom = 8.dp)) {
-                            Text(stringResource(R.string.settings_negative_close), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.height(8.dp))
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                                SegmentedButton(
-                                    selected = data.bank.resetNegativeAtMonthEnd,
-                                    onClick = { update { it.copy(bank = it.bank.copy(resetNegativeAtMonthEnd = true)) } },
-                                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                                ) { SegmentLabel(stringResource(R.string.settings_negative_reset)) }
-                                SegmentedButton(
-                                    selected = !data.bank.resetNegativeAtMonthEnd,
-                                    onClick = { update { it.copy(bank = it.bank.copy(resetNegativeAtMonthEnd = false)) } },
-                                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                                ) { SegmentLabel(stringResource(R.string.settings_negative_carry)) }
-                            }
+                        StaccoCard {
+                            RoundingSection(work.rounding) { rules -> update { it.copy(work = it.work.copy(rounding = rules)) } }
                         }
                     }
-                    StepperRow(
-                        icon = Icons.Rounded.EventRepeat,
-                        title = stringResource(R.string.settings_lead),
-                        subtitle = stringResource(R.string.settings_lead_sub),
-                        value = data.bank.alertLeadDays,
-                        range = 0..15,
-                        onValueChange = { v -> update { it.copy(bank = it.bank.copy(alertLeadDays = v)) } },
-                    )
-                    LeadExample(work = work, lead = data.bank.alertLeadDays)
-                }
-            }
 
-            Appear(i++) {
-                StaccoCard {
-                    SectionLabel(stringResource(R.string.settings_vacation_section))
-                    SettingRow(
-                        icon = DayType.VACATION.icon,
-                        title = stringResource(R.string.settings_vacation),
-                        subtitle = stringResource(R.string.settings_vacation_sub),
-                        value = if (data.vacation.annualMinutes > 0) Fmt.duration(data.vacation.annualMinutes) else "—",
-                        tint = StaccoTheme.colors.vacation,
-                        onClick = { editingVacation = true },
-                    )
-                    SwitchRow(
-                        icon = Icons.Rounded.EventRepeat,
-                        title = stringResource(R.string.vacation_carry),
-                        subtitle = stringResource(R.string.vacation_carry_sub),
-                        checked = data.vacation.carryOver,
-                        tint = StaccoTheme.colors.vacation,
-                        onCheckedChange = { on -> update { it.copy(vacation = it.vacation.copy(carryOver = on)) } },
-                    )
-                }
-            }
-
-            // On-call duty: one switch, off by default; nothing of it shows anywhere until it is on.
-            Appear(i++) {
-                StaccoCard {
-                    SectionLabel(stringResource(R.string.settings_on_call_section))
-                    SwitchRow(
-                        icon = OnCallIcon,
-                        title = stringResource(R.string.settings_on_call),
-                        subtitle = stringResource(R.string.settings_on_call_sub),
-                        checked = data.onCall.enabled,
-                        tint = StaccoTheme.colors.onCall,
-                        onCheckedChange = { on -> viewModel.setOnCallEnabled(on) },
-                    )
-                    AnimatedVisibility(data.onCall.enabled, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                        OnCallRules(Modifier.padding(start = 54.dp, top = 4.dp, bottom = 8.dp))
-                    }
-                }
-            }
-
-            Appear(i++) {
-                StaccoCard {
-                    SectionLabel(stringResource(R.string.settings_smart))
-                    StepperRow(
-                        icon = Icons.Rounded.Home,
-                        title = stringResource(R.string.settings_smart_days),
-                        subtitle = stringResource(R.string.settings_smart_days_sub),
-                        value = data.smart.allowance,
-                        range = 0..31,
-                        tint = StaccoTheme.colors.smart,
-                        onValueChange = { v -> update { it.copy(smart = it.smart.copy(allowance = v)) } },
-                    )
-                    SingleChoiceSegmentedButtonRow(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                    ) {
-                        SegmentedButton(
-                            selected = data.smart.period == SmartPeriod.MONTH,
-                            onClick = { update { it.copy(smart = it.smart.copy(period = SmartPeriod.MONTH)) } },
-                            shape = SegmentedButtonDefaults.itemShape(0, 2),
-                        ) { Text(stringResource(R.string.settings_smart_month)) }
-                        SegmentedButton(
-                            selected = data.smart.period == SmartPeriod.WEEK,
-                            onClick = { update { it.copy(smart = it.smart.copy(period = SmartPeriod.WEEK)) } },
-                            shape = SegmentedButtonDefaults.itemShape(1, 2),
-                        ) { Text(stringResource(R.string.settings_smart_week)) }
-                    }
-                }
-            }
-
-            Appear(i++) {
-                StaccoCard {
-                    SectionLabel(stringResource(R.string.settings_notifications))
-                    if (!notificationsGranted) {
-                        PermissionBanner(
-                            text = stringResource(R.string.settings_notif_denied),
-                            action = stringResource(R.string.settings_notif_grant),
-                            onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    openAppNotificationSettings(context)
+                    SettingsPage.BANK -> {
+                        StaccoCard {
+                            SettingRow(
+                                icon = Icons.Rounded.Savings,
+                                title = stringResource(R.string.settings_balance),
+                                subtitle = stringResource(R.string.settings_balance_sub),
+                                value = Fmt.duration(ledger.balance, signed = true),
+                                tint = deltaColor(ledger.balance).takeIf { ledger.balance != 0 } ?: MaterialTheme.colorScheme.primary,
+                                onClick = { editingDuration = DurationField.BALANCE },
+                            )
+                            SettingRow(
+                                icon = Icons.Rounded.HourglassTop,
+                                title = stringResource(R.string.settings_expiry),
+                                subtitle = stringResource(R.string.settings_expiry_sub),
+                                value = stringResource(data.bank.positiveExpiry.label),
+                                onClick = { choosingExpiry = true },
+                            )
+                        }
+                        StaccoCard {
+                            SwitchRow(
+                                icon = Icons.AutoMirrored.Rounded.TrendingDown,
+                                title = stringResource(R.string.settings_negative),
+                                subtitle = stringResource(R.string.settings_negative_sub),
+                                checked = data.bank.negativeMustBeRecovered,
+                                tint = StaccoTheme.colors.negative,
+                                onCheckedChange = { on -> update { it.copy(bank = it.bank.copy(negativeMustBeRecovered = on)) } },
+                            )
+                            AnimatedVisibility(data.bank.negativeMustBeRecovered, enter = fadeIn() + expandVertically(Motion.gentle()), exit = fadeOut() + shrinkVertically(Motion.gentle())) {
+                                Column(Modifier.padding(start = 54.dp, top = 4.dp, bottom = 4.dp)) {
+                                    Text(stringResource(R.string.settings_negative_close), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(8.dp))
+                                    Segments(
+                                        options = listOf(true, false),
+                                        selected = data.bank.resetNegativeAtMonthEnd,
+                                        onSelect = { reset -> update { it.copy(bank = it.bank.copy(resetNegativeAtMonthEnd = reset)) } },
+                                    ) { stringResource(if (it) R.string.settings_negative_reset else R.string.settings_negative_carry) }
                                 }
-                            },
+                            }
+                        }
+                        StaccoCard {
+                            StepperRow(
+                                icon = Icons.Rounded.EventRepeat,
+                                title = stringResource(R.string.settings_lead),
+                                subtitle = stringResource(R.string.settings_lead_sub),
+                                value = data.bank.alertLeadDays,
+                                range = 0..15,
+                                onValueChange = { v -> update { it.copy(bank = it.bank.copy(alertLeadDays = v)) } },
+                            )
+                            LeadExample(work = work, lead = data.bank.alertLeadDays)
+                        }
+                    }
+
+                    SettingsPage.VACATION -> StaccoCard {
+                        SettingRow(
+                            icon = DayType.VACATION.icon,
+                            title = stringResource(R.string.settings_vacation),
+                            subtitle = stringResource(R.string.settings_vacation_sub),
+                            value = if (data.vacation.annualMinutes > 0) Fmt.duration(data.vacation.annualMinutes) else "—",
+                            tint = StaccoTheme.colors.vacation,
+                            onClick = { editingVacation = true },
+                        )
+                        SwitchRow(
+                            icon = Icons.Rounded.EventRepeat,
+                            title = stringResource(R.string.vacation_carry),
+                            subtitle = stringResource(R.string.vacation_carry_sub),
+                            checked = data.vacation.carryOver,
+                            tint = StaccoTheme.colors.vacation,
+                            onCheckedChange = { on -> update { it.copy(vacation = it.vacation.copy(carryOver = on)) } },
                         )
                     }
-                    SwitchRow(
-                        icon = Icons.Rounded.AlarmOn,
-                        title = stringResource(R.string.settings_exit_reminder),
-                        subtitle = stringResource(R.string.settings_exit_reminder_sub),
-                        checked = data.notifications.exitReminder,
-                        onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(exitReminder = on)) } },
-                    )
-                    AnimatedVisibility(data.notifications.exitReminder, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                        Column(Modifier.padding(start = 54.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(stringResource(R.string.settings_exit_lead), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            SingleChoiceSegmentedButtonRow(SegmentRowModifier) {
-                                val options = listOf(0, 5, 10, 15)
-                                options.forEachIndexed { index, minutes ->
-                                    SegmentedButton(
-                                        selected = data.notifications.exitReminderLeadMinutes == minutes,
-                                        onClick = { update { it.copy(notifications = it.notifications.copy(exitReminderLeadMinutes = minutes)) } },
-                                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                                        modifier = Modifier.fillMaxHeight(),
-                                        contentPadding = SegmentPadding,
-                                        icon = {},
-                                    ) {
-                                        SegmentLabel(
-                                            if (minutes == 0) stringResource(R.string.settings_exit_lead_now) else "${minutes}m",
-                                            MaterialTheme.typography.labelMedium,
+
+                    SettingsPage.SMART -> StaccoCard {
+                        StepperRow(
+                            icon = Icons.Rounded.Home,
+                            title = stringResource(R.string.settings_smart_days),
+                            subtitle = stringResource(R.string.settings_smart_days_sub),
+                            value = data.smart.allowance,
+                            range = 0..31,
+                            tint = StaccoTheme.colors.smart,
+                            onValueChange = { v -> update { it.copy(smart = it.smart.copy(allowance = v)) } },
+                        )
+                        Segments(
+                            options = listOf(SmartPeriod.MONTH, SmartPeriod.WEEK),
+                            selected = data.smart.period,
+                            onSelect = { period -> update { it.copy(smart = it.smart.copy(period = period)) } },
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) { stringResource(if (it == SmartPeriod.MONTH) R.string.settings_smart_month else R.string.settings_smart_week) }
+                    }
+
+                    // On-call duty: one switch, off by default; nothing of it shows anywhere until it is on.
+                    SettingsPage.ON_CALL -> StaccoCard {
+                        SwitchRow(
+                            icon = OnCallIcon,
+                            title = stringResource(R.string.settings_on_call),
+                            subtitle = stringResource(R.string.settings_on_call_sub),
+                            checked = data.onCall.enabled,
+                            tint = StaccoTheme.colors.onCall,
+                            onCheckedChange = { on -> viewModel.setOnCallEnabled(on) },
+                        )
+                        OnCallRules(Modifier.padding(start = 54.dp, top = 8.dp, bottom = 4.dp))
+                    }
+
+                    SettingsPage.NOTIFICATIONS -> {
+                        if (!notificationsGranted) {
+                            PermissionBanner(
+                                text = stringResource(R.string.settings_notif_denied),
+                                action = stringResource(R.string.settings_notif_grant),
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        openAppNotificationSettings(context)
+                                    }
+                                },
+                            )
+                        }
+                        StaccoCard {
+                            SwitchRow(
+                                icon = Icons.Rounded.AlarmOn,
+                                title = stringResource(R.string.settings_exit_reminder),
+                                subtitle = stringResource(R.string.settings_exit_reminder_sub),
+                                checked = data.notifications.exitReminder,
+                                onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(exitReminder = on)) } },
+                            )
+                            AnimatedVisibility(data.notifications.exitReminder, enter = fadeIn() + expandVertically(Motion.gentle()), exit = fadeOut() + shrinkVertically(Motion.gentle())) {
+                                Column(Modifier.padding(start = 54.dp, top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(stringResource(R.string.settings_exit_lead), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Segments(
+                                        options = listOf(0, 5, 10, 15),
+                                        selected = data.notifications.exitReminderLeadMinutes,
+                                        onSelect = { minutes -> update { it.copy(notifications = it.notifications.copy(exitReminderLeadMinutes = minutes)) } },
+                                        style = MaterialTheme.typography.labelMedium,
+                                    ) { if (it == 0) stringResource(R.string.settings_exit_lead_now) else "${it}m" }
+                                    Text(stringResource(R.string.settings_exit_target), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Segments(
+                                        options = listOf(ExitTarget.STANDARD, ExitTarget.BANK),
+                                        selected = data.notifications.exitTarget,
+                                        onSelect = { target -> update { it.copy(notifications = it.notifications.copy(exitTarget = target)) } },
+                                    ) { stringResource(if (it == ExitTarget.STANDARD) R.string.target_standard else R.string.target_bank_long) }
+                                    if (!exactAlarms) {
+                                        PermissionBanner(
+                                            text = stringResource(R.string.settings_exact_denied),
+                                            action = stringResource(R.string.settings_exact_grant),
+                                            onClick = { openExactAlarmSettings(context) },
+                                            urgent = false,
                                         )
                                     }
                                 }
                             }
-                            Text(stringResource(R.string.settings_exit_target), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            SingleChoiceSegmentedButtonRow(SegmentRowModifier) {
-                                SegmentedButton(
-                                    selected = data.notifications.exitTarget == ExitTarget.STANDARD,
-                                    onClick = { update { it.copy(notifications = it.notifications.copy(exitTarget = ExitTarget.STANDARD)) } },
-                                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                                    modifier = Modifier.fillMaxHeight(),
-                                ) { SegmentLabel(stringResource(R.string.target_standard)) }
-                                SegmentedButton(
-                                    selected = data.notifications.exitTarget == ExitTarget.BANK,
-                                    onClick = { update { it.copy(notifications = it.notifications.copy(exitTarget = ExitTarget.BANK)) } },
-                                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                                    modifier = Modifier.fillMaxHeight(),
-                                ) { SegmentLabel(stringResource(R.string.target_bank_long)) }
+                            AnimatedVisibility(work.mode == WorkMode.SHIFTS, enter = fadeIn() + expandVertically(Motion.gentle()), exit = fadeOut() + shrinkVertically(Motion.gentle())) {
+                                SwitchRow(
+                                    icon = Icons.Rounded.AlarmOn,
+                                    title = stringResource(R.string.settings_shift_reminder),
+                                    subtitle = pluralStringResource(R.plurals.settings_shift_reminder_sub, data.notifications.shiftStartLeadMinutes, data.notifications.shiftStartLeadMinutes),
+                                    checked = data.notifications.shiftStartReminder,
+                                    onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(shiftStartReminder = on)) } },
+                                )
                             }
-                            if (!exactAlarms) {
-                                PermissionBanner(
-                                    text = stringResource(R.string.settings_exact_denied),
-                                    action = stringResource(R.string.settings_exact_grant),
-                                    onClick = { openExactAlarmSettings(context) },
-                                    urgent = false,
+                        }
+                        StaccoCard {
+                            SwitchRow(
+                                icon = Icons.Rounded.Timer,
+                                title = stringResource(R.string.settings_live),
+                                subtitle = stringResource(R.string.settings_live_sub),
+                                checked = data.notifications.liveNotification,
+                                onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(liveNotification = on)) } },
+                            )
+                            SwitchRow(
+                                icon = Icons.Rounded.NotificationsActive,
+                                title = stringResource(R.string.settings_bank_alerts),
+                                subtitle = stringResource(R.string.settings_bank_alerts_sub),
+                                checked = data.notifications.bankAlerts,
+                                onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(bankAlerts = on)) } },
+                            )
+                            // Google Play updates the app by itself: the check on GitHub is only in the GitHub build.
+                            if (BuildConfig.GITHUB_UPDATES) {
+                                SwitchRow(
+                                    icon = Icons.Rounded.SystemUpdate,
+                                    title = stringResource(R.string.settings_updates),
+                                    subtitle = stringResource(R.string.settings_updates_sub),
+                                    checked = data.notifications.updateCheck,
+                                    onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(updateCheck = on)) } },
                                 )
                             }
                         }
                     }
-                    AnimatedVisibility(work.mode == WorkMode.SHIFTS, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                        SwitchRow(
-                            icon = Icons.Rounded.AlarmOn,
-                            title = stringResource(R.string.settings_shift_reminder),
-                            subtitle = pluralStringResource(R.plurals.settings_shift_reminder_sub, data.notifications.shiftStartLeadMinutes, data.notifications.shiftStartLeadMinutes),
-                            checked = data.notifications.shiftStartReminder,
-                            onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(shiftStartReminder = on)) } },
-                        )
-                    }
-                    SwitchRow(
-                        icon = Icons.Rounded.Timer,
-                        title = stringResource(R.string.settings_live),
-                        subtitle = stringResource(R.string.settings_live_sub),
-                        checked = data.notifications.liveNotification,
-                        onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(liveNotification = on)) } },
+
+                    SettingsPage.LOOK -> AppearanceCard(
+                        data,
+                        onDynamic = { on -> update { it.copy(appearance = it.appearance.copy(dynamicColor = on)) } },
+                        onLanguage = { viewModel.refreshOutside(languageChanged = true) },
                     )
-                    SwitchRow(
-                        icon = Icons.Rounded.NotificationsActive,
-                        title = stringResource(R.string.settings_bank_alerts),
-                        subtitle = stringResource(R.string.settings_bank_alerts_sub),
-                        checked = data.notifications.bankAlerts,
-                        onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(bankAlerts = on)) } },
-                    )
-                    // Google Play updates the app by itself: the check on GitHub is only in the GitHub build.
-                    if (BuildConfig.GITHUB_UPDATES) {
-                        SwitchRow(
-                            icon = Icons.Rounded.SystemUpdate,
-                            title = stringResource(R.string.settings_updates),
-                            subtitle = stringResource(R.string.settings_updates_sub),
-                            checked = data.notifications.updateCheck,
-                            onCheckedChange = { on -> update { it.copy(notifications = it.notifications.copy(updateCheck = on)) } },
-                        )
+
+                    SettingsPage.DATA -> {
+                        StaccoCard {
+                            SettingRow(
+                                icon = Icons.Rounded.Upload,
+                                title = stringResource(R.string.settings_export),
+                                subtitle = stringResource(R.string.settings_export_sub),
+                                onClick = { exportLauncher.launch("stacco-backup-${LocalDate.now()}.json") },
+                            )
+                            SettingRow(
+                                icon = Icons.Rounded.Download,
+                                title = stringResource(R.string.settings_import),
+                                subtitle = stringResource(R.string.settings_import_sub),
+                                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                            )
+                        }
+                        StaccoCard {
+                            Text(stringResource(R.string.settings_reset_info), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(14.dp))
+                            HoldToConfirmButton(
+                                text = stringResource(R.string.settings_reset),
+                                holdingText = stringResource(R.string.settings_reset_holding),
+                                onConfirmed = { viewModel.reset() },
+                                actionLabel = stringResource(R.string.a11y_erase_everything),
+                            )
+                        }
                     }
+
+                    SettingsPage.ABOUT -> AboutCard(onGithub = { openUrl(context, Links.GITHUB) })
                 }
             }
-
-            Appear(i++) {
-                AppearanceCard(
-                    data,
-                    onDynamic = { on -> update { it.copy(appearance = it.appearance.copy(dynamicColor = on)) } },
-                    onLanguage = { viewModel.refreshOutside(languageChanged = true) },
-                )
-            }
-
-            Appear(i++) { DonateCard(onClick = { openUrl(context, Links.DONATE) }) }
-
-            Appear(i++) {
-                StaccoCard {
-                    SectionLabel(stringResource(R.string.settings_data))
-                    SettingRow(
-                        icon = Icons.Rounded.Upload,
-                        title = stringResource(R.string.settings_export),
-                        subtitle = stringResource(R.string.settings_export_sub),
-                        onClick = { exportLauncher.launch("stacco-backup-${LocalDate.now()}.json") },
-                    )
-                    SettingRow(
-                        icon = Icons.Rounded.Download,
-                        title = stringResource(R.string.settings_import),
-                        subtitle = stringResource(R.string.settings_import_sub),
-                        onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.settings_reset_info), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(10.dp))
-                    HoldToConfirmButton(
-                        text = stringResource(R.string.settings_reset),
-                        holdingText = stringResource(R.string.settings_reset_holding),
-                        onConfirmed = { viewModel.reset() },
-                        actionLabel = stringResource(R.string.a11y_erase_everything),
-                    )
-                }
-            }
-
-            Appear(i++) { AboutCard(onGithub = { openUrl(context, Links.GITHUB) }) }
         }
 
         AnimatedVisibility(
@@ -671,7 +658,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    if (showingHistory) {
+    DialogFor(showingHistory) {
         ScheduleHistoryDialog(
             data = data,
             onDismiss = { showingHistory = false },
@@ -682,7 +669,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    if (confirmClearHistory) {
+    DialogFor(confirmClearHistory) {
         ConfirmDialog(
             title = stringResource(R.string.schedule_history_clear),
             text = stringResource(R.string.schedule_history_clear_text),
@@ -697,7 +684,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    if (editingWeek) {
+    DialogFor(editingWeek) {
         WeekHoursDialog(
             work = work,
             onDismiss = { editingWeek = false },
@@ -708,7 +695,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    if (editingVacation) {
+    DialogFor(editingVacation) {
         VacationAnnualDialog(
             settings = data.vacation,
             dayMinutes = VacationCalculator.typicalDay(data.work),
@@ -720,7 +707,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    if (editingPatron) {
+    DialogFor(editingPatron) {
         DayOfYearPickerDialog(
             title = stringResource(R.string.settings_patron),
             initial = data.work.patronDay,
@@ -742,7 +729,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    editingDuration?.let { field ->
+    DialogFor(editingDuration) { field ->
         val (title, initial, max) = when (field) {
             DurationField.DAILY -> Triple(R.string.settings_daily, work.dailyMinutes, 16)
             DurationField.MINIMUM -> Triple(R.string.settings_minimum, work.minDailyMinutes, 16)
@@ -773,8 +760,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    if (addingShift || editingShift != null) {
-        val initial = editingShift
+    // The shift being edited, or none for a new one: kept while the dialog leaves.
+    DialogFor(if (addingShift || editingShift != null) ShiftEdit(editingShift) else null) { edit ->
+        val initial = edit.shift
         ShiftEditorDialog(
             initial = initial,
             onDismiss = {
@@ -797,7 +785,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    if (editingName) {
+    DialogFor(editingName) {
         TextInputDialog(
             title = stringResource(R.string.settings_name),
             initial = data.profile.name,
@@ -811,7 +799,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 
-    if (choosingExpiry) {
+    DialogFor(choosingExpiry) {
         StaccoDialog(onDismiss = { choosingExpiry = false }) {
             Text(stringResource(R.string.settings_expiry), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(4.dp))
@@ -826,7 +814,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         }
     }
 
-    confirmImport?.let { text ->
+    DialogFor(confirmImport) { text ->
         ConfirmDialog(
             title = stringResource(R.string.settings_import),
             text = stringResource(R.string.backup_import_confirm),
@@ -844,6 +832,15 @@ fun SettingsScreen(viewModel: MainViewModel) {
         )
     }
 }
+
+@Composable
+private fun bankSummary(balance: Int, expiry: ExpiryPeriod): String {
+    val saldo = Fmt.duration(balance, signed = true)
+    return if (expiry == ExpiryPeriod.NEVER) stringResource(R.string.settings_sum_bank_never, saldo) else stringResource(R.string.settings_sum_bank, saldo, stringResource(expiry.label).lowercase())
+}
+
+/** What the shift editor is open on: a shift, or none for a new one. */
+internal data class ShiftEdit(val shift: ShiftTemplate?)
 
 private fun Schedule.withDuration(field: DurationField, value: Int): Schedule = when (field) {
     // New daily hours keep the room the hour bank had: 8h/7h becomes 6h/5h, not 6h/6h.
@@ -904,18 +901,12 @@ private fun PermissionBanner(text: String, action: String, onClick: () -> Unit, 
 private fun AppearanceCard(data: StaccoData, onDynamic: (Boolean) -> Unit, onLanguage: () -> Unit) {
     val switcher = LocalThemeSwitcher.current
     StaccoCard {
-        SectionLabel(stringResource(R.string.settings_appearance))
-        Spacer(Modifier.height(12.dp))
         // Three in a row; with large fonts on a narrow phone one goes below ("Siste…" otherwise).
         AdaptiveRow {
-            listOf(
-                Triple(ThemeMode.SYSTEM, R.string.theme_system, Icons.Rounded.BrightnessAuto),
-                Triple(ThemeMode.LIGHT, R.string.theme_light, Icons.Rounded.LightMode),
-                Triple(ThemeMode.DARK, R.string.theme_dark, Icons.Rounded.DarkMode),
-            ).forEach { (mode, label, icon) ->
+            listOf(ThemeMode.SYSTEM to Icons.Rounded.BrightnessAuto, ThemeMode.LIGHT to Icons.Rounded.LightMode, ThemeMode.DARK to Icons.Rounded.DarkMode).forEach { (mode, icon) ->
                 var center by remember { mutableStateOf(Offset.Unspecified) }
                 OptionCard(
-                    title = stringResource(label),
+                    title = stringResource(mode.label),
                     icon = icon,
                     selected = data.appearance.theme == mode,
                     onClick = {
@@ -923,7 +914,7 @@ private fun AppearanceCard(data: StaccoData, onDynamic: (Boolean) -> Unit, onLan
                     },
                     modifier = Modifier
                         .onGloballyPositioned { center = it.boundsInRoot().center },
-                    preview = { ThemePreview(mode, icon) },
+                    preview = { ThemePreview(mode) },
                 )
             }
         }
@@ -965,7 +956,7 @@ private fun LanguageRow(onChanged: () -> Unit) {
         value = (Languages.find { it.first == current } ?: system).second,
         onClick = { choosing = true },
     )
-    if (choosing) {
+    DialogFor(choosing) {
         StaccoDialog(onDismiss = { choosing = false }) {
             Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(4.dp))
@@ -1004,48 +995,74 @@ private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** A window on the sky of each theme: morning, night, or half and half. */
 @Composable
-private fun ThemePreview(mode: ThemeMode, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    val light = Color(0xFFF5FAF5)
-    val dark = Color(0xFF0E1411)
-    val green = Color(0xFF3FA37A)
-    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(52.dp)) {
+private fun ThemePreview(mode: ThemeMode) {
+    val sun = remember { SunTimes(6.5f, 19.5f) }
+    Canvas(Modifier.size(64.dp)) {
+        val r = size.minDimension / 2f
+        val circle = Path().apply { addOval(Rect(center, r)) }
+        fun sky(dark: Boolean) {
+            val light = skyAt(if (dark) 23f else 10f, sun, dark)
+            drawRect(Brush.verticalGradient(listOf(light.top, light.middle, light.horizon)))
+            if (dark) {
+                for ((x, y) in listOf(0.24f to 0.3f, 0.42f to 0.16f, 0.3f to 0.52f, 0.62f to 0.5f, 0.8f to 0.56f)) {
+                    drawCircle(Color.White.copy(alpha = 0.8f), radius = 1.dp.toPx(), center = Offset(size.width * x, size.height * y))
+                }
+                drawCircle(Color(0xFFE3E9FF), radius = r * 0.2f, center = Offset(size.width * 0.68f, size.height * 0.32f))
+                drawCircle(light.top, radius = r * 0.18f, center = Offset(size.width * 0.745f, size.height * 0.285f))
+            } else {
+                drawCircle(Color(0xFFFFC443), radius = r * 0.24f, center = Offset(size.width * 0.34f, size.height * 0.36f))
+            }
+            val hill = Path().apply {
+                moveTo(0f, size.height * 0.74f)
+                cubicTo(size.width * 0.3f, size.height * 0.58f, size.width * 0.55f, size.height * 0.86f, size.width, size.height * 0.64f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(hill, if (dark) Color(0xFF1F5A44) else Color(0xFF66BF8F))
+        }
+        clipPath(circle) {
             when (mode) {
-                ThemeMode.LIGHT -> drawCircle(light)
-                ThemeMode.DARK -> drawCircle(dark)
+                ThemeMode.LIGHT -> sky(dark = false)
+                ThemeMode.DARK -> sky(dark = true)
                 ThemeMode.SYSTEM -> {
-                    drawArc(light, 90f, 180f, useCenter = true)
-                    drawArc(dark, -90f, 180f, useCenter = true)
+                    sky(dark = false)
+                    val half = Path().apply {
+                        moveTo(size.width, 0f)
+                        lineTo(size.width, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+                    clipPath(half) { sky(dark = true) }
                 }
             }
-            drawCircle(green, radius = size.minDimension * 0.18f, center = Offset(size.width * 0.5f, size.height * 0.5f))
         }
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(14.dp),
-        )
     }
 }
+
+private val ThemeMode.label: Int
+    get() = when (this) {
+        ThemeMode.SYSTEM -> R.string.theme_system
+        ThemeMode.LIGHT -> R.string.theme_light
+        ThemeMode.DARK -> R.string.theme_dark
+    }
 
 @Composable
 private fun DonateCard(onClick: () -> Unit) {
     // A few swings when the card shows up, then still (it kept Settings redrawing at 120 fps).
     val sway = rememberSway(amplitude = 9f, swingMillis = 900)
-    val tilt by sway
-    val scale = 1f + 0.1f * kotlin.math.abs(tilt) / 9f
     StaccoCard(
         color = Color.Transparent,
         border = false,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        contentPadding = PaddingValues(0.dp),
         onClick = onClick,
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(Color(0xFF1F6E52), Color(0xFF2F6B66), Color(0xFF3B6470))))
+                .background(Brush.linearGradient(listOf(Color(0xFF0E6E50), Color(0xFF1C6F69), Color(0xFF2F6577))))
                 .padding(22.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1061,10 +1078,11 @@ private fun DonateCard(onClick: () -> Unit) {
                         tint = Color.White,
                         modifier = Modifier
                             .size(28.dp)
+                            .then(sway.modifier)
                             .graphicsLayer {
-                                rotationZ = tilt
-                                scaleX = scale
-                                scaleY = scale
+                                rotationZ = sway.degrees.value
+                                scaleX = 1f + 0.1f * kotlin.math.abs(rotationZ) / 9f
+                                scaleY = scaleX
                             },
                     )
                 }
@@ -1082,13 +1100,15 @@ private fun DonateCard(onClick: () -> Unit) {
 private fun AboutCard(onGithub: () -> Unit) {
     StaccoCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            MorphBadge(
-                icon = Icons.Rounded.WorkHistory,
-                colors = listOf(MaterialTheme.colorScheme.primary, StaccoTheme.colors.auroraA),
-                size = 72.dp,
-            )
+            val drawn = remember { Animatable(0f) }
+            val leaf = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                drawn.animateTo(1f, tween(1100, delayMillis = 200, easing = Motion.Travel))
+                leaf.animateTo(1f, Motion.bouncy())
+            }
+            StaccoMark(Modifier.padding(top = 10.dp).size(104.dp), drawn = { drawn.value }, leaf = { leaf.value })
             Spacer(Modifier.height(10.dp))
-            Text("Stacco", style = MaterialTheme.typography.headlineSmall)
+            Text("Stacco", style = MaterialTheme.typography.headlineLarge)
             Text(
                 stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodySmall,
@@ -1105,7 +1125,7 @@ private fun AboutCard(onGithub: () -> Unit) {
             if (BuildConfig.GITHUB_UPDATES) UpdateRow()
             SettingRow(icon = Icons.Rounded.Code, title = stringResource(R.string.about_github), subtitle = "github.com/Perruzz/Stacco", onClick = onGithub)
             SettingRow(icon = Icons.Rounded.AutoAwesome, title = stringResource(R.string.about_fonts), subtitle = stringResource(R.string.about_fonts_sub))
-            SettingRow(icon = Icons.Rounded.DateRange, title = stringResource(R.string.about_privacy), subtitle = stringResource(R.string.about_privacy_sub))
+            SettingRow(icon = Icons.Rounded.Lock, title = stringResource(R.string.about_privacy), subtitle = stringResource(R.string.about_privacy_sub))
         }
     }
 }
@@ -1195,7 +1215,7 @@ fun openUrl(context: Context, url: String) {
 private fun WorkModeCard(mode: WorkMode, onChange: (WorkMode) -> Unit) {
     StaccoCard {
         SectionLabel(stringResource(R.string.settings_mode))
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         // Side by side; with large fonts on a narrow phone one goes below ("Horário" otherwise).
         AdaptiveRow {
             OptionCard(

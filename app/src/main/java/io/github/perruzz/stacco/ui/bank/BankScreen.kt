@@ -1,5 +1,6 @@
 package io.github.perruzz.stacco.ui.bank
 
+import io.github.perruzz.stacco.ui.components.Segments
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import io.github.perruzz.stacco.ui.components.MaxContentWidth
@@ -8,7 +9,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,25 +30,18 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingDown
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.HourglassDisabled
-import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +52,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -69,7 +61,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -97,6 +88,34 @@ import io.github.perruzz.stacco.ui.theme.deltaColor
 import io.github.perruzz.stacco.ui.today.AlertBanner
 import io.github.perruzz.stacco.ui.today.Appear
 import io.github.perruzz.stacco.ui.util.Fmt
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
+import io.github.perruzz.stacco.domain.BankAlert
+import io.github.perruzz.stacco.ui.components.DialogFor
+import io.github.perruzz.stacco.ui.theme.HeroNumber
+import io.github.perruzz.stacco.ui.theme.HeroUnit
+import io.github.perruzz.stacco.ui.theme.Motion
+import kotlin.math.roundToInt
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -136,7 +155,10 @@ fun BankScreen(viewModel: MainViewModel) {
         AlertPlanner.planRecovery(recovery, today, todayDone, WorkCalendar.from(data), data.work, data.bank)
     }
     val movements = remember(ledger) { ledger.movements.asReversed() }
-    val grouped = remember(movements) { movements.groupBy { YearMonth.from(it.date) } }
+    val grouped = remember(movements) { movements.groupBy { YearMonth.from(it.date) }.toList() }
+    val trend = remember(ledger, range, today) { trendOf(ledger, range, today) }
+    // The day under the finger on the chart: the big number shows its balance.
+    var looked by remember(trend) { mutableStateOf<Int?>(null) }
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -152,37 +174,33 @@ fun BankScreen(viewModel: MainViewModel) {
         contentPadding = PaddingValues(start = side, end = side, top = top + 12.dp, bottom = bottom + 120.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "title") {
-            Appear(0) { Text(stringResource(R.string.bank_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() }) }
-        }
         item(key = "balance") {
+            Appear(0) { BalanceHero(ledger, trend, looked) }
+        }
+        item(key = "chart") {
             Appear(1) {
-                BalanceHero(ledger, onSet = { setting = true }, onAdd = { adding = true })
+                Column {
+                    BalanceChart(trend, looked, onLook = { looked = it }, modifier = Modifier.bleed(minOf(side, 20.dp)))
+                    Spacer(Modifier.height(12.dp))
+                    Segments(
+                        options = listOf(30, 90),
+                        selected = range,
+                        onSelect = { range = it },
+                        modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 220.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    ) { stringResource(R.string.bank_days, it) }
+                    Spacer(Modifier.height(14.dp))
+                    // Side by side when both fit whole, one under the other with large fonts on a narrow phone.
+                    AdaptiveRow {
+                        SoftButton(stringResource(R.string.bank_set), Icons.Rounded.EditCalendar, onClick = { setting = true })
+                        SoftButton(stringResource(R.string.bank_add), Icons.Rounded.Add, onClick = { adding = true })
+                    }
+                }
             }
         }
         if (toFix.isNotEmpty()) {
             item(key = "to-fix") {
                 Appear(2) { DaysToFixCard(toFix, today, onOpen = { fixing = it }, modifier = Modifier.animateItem()) }
-            }
-        }
-        item(key = "chart") {
-            Appear(2) {
-                StaccoCard {
-                    SectionLabel(stringResource(R.string.bank_trend)) {
-                        SingleChoiceSegmentedButtonRow {
-                            listOf(30, 90).forEachIndexed { i, days ->
-                                SegmentedButton(
-                                    selected = range == days,
-                                    onClick = { range = days },
-                                    shape = SegmentedButtonDefaults.itemShape(i, 2),
-                                    icon = {},
-                                ) { Text(stringResource(R.string.bank_days, days), style = MaterialTheme.typography.labelMedium) }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    BalanceChart(ledger = ledger, days = range, today = today)
-                }
             }
         }
         item(key = "deadlines") {
@@ -199,8 +217,11 @@ fun BankScreen(viewModel: MainViewModel) {
                             )
                         }
                     }
-                    alerts.forEach { AlertBanner(it) }
-                    Spacer(Modifier.height(10.dp))
+                    alerts.forEach { alert ->
+                        AlertBanner(alert)
+                        if (alert is BankAlert.Expiry && alert.maxPerDay > 0) DayDots(needed = alert.daysNeeded, left = alert.officeDaysLeft, modifier = Modifier.padding(top = 12.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         rulesSummary(data.bank.positiveExpiry.name, data.bank.negativeMustBeRecovered),
                         style = MaterialTheme.typography.bodySmall,
@@ -237,31 +258,15 @@ fun BankScreen(viewModel: MainViewModel) {
                 }
             }
         }
-        grouped.forEach { (month, list) ->
-            item(key = "m-$month") {
-                Text(
-                    Fmt.monthYear(month),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .animateItem()
-                        .padding(top = 4.dp),
-                )
-            }
-            items(list, key = { "${it.date}-${it.kind}-${it.adjustmentId}-${it.balanceAfter}-${it.amount}" }) { movement ->
-                MovementRow(
-                    movement = movement,
-                    onDelete = if (movement.adjustmentId != null) ({ deleting = movement }) else null,
-                    modifier = Modifier.animateItem(),
-                )
-            }
+        items(grouped, key = { (month, _) -> "m-$month" }) { (month, list) ->
+            MonthMovements(month, list, onDelete = { deleting = it }, modifier = Modifier.animateItem())
         }
     }
 
     fixing?.let { date ->
         DaySheet(date = date, data = data, viewModel = viewModel, onDismiss = { fixing = null })
     }
-    if (setting) {
+    DialogFor(setting) {
         DurationPickerDialog(
             title = stringResource(R.string.bank_set_title),
             subtitle = stringResource(R.string.bank_set_sub),
@@ -276,7 +281,7 @@ fun BankScreen(viewModel: MainViewModel) {
             },
         )
     }
-    if (editingVacation) {
+    DialogFor(editingVacation) {
         VacationAnnualDialog(
             settings = data.vacation,
             dayMinutes = VacationCalculator.typicalDay(data.work),
@@ -287,7 +292,7 @@ fun BankScreen(viewModel: MainViewModel) {
             },
         )
     }
-    if (settingVacation) {
+    DialogFor(settingVacation) {
         VacationAvailableDialog(
             current = VacationCalculator.balance(data, today).available,
             onDismiss = { settingVacation = false },
@@ -297,7 +302,7 @@ fun BankScreen(viewModel: MainViewModel) {
             },
         )
     }
-    if (adding) {
+    DialogFor(adding) {
         AdjustmentDialog(
             onDismiss = { adding = false },
             onConfirm = { minutes, note ->
@@ -306,7 +311,7 @@ fun BankScreen(viewModel: MainViewModel) {
             },
         )
     }
-    deleting?.let { m ->
+    DialogFor(deleting) { m ->
         ConfirmDialog(
             title = stringResource(R.string.bank_delete_title),
             text = stringResource(R.string.bank_delete_text, Fmt.duration(m.amount, signed = true)),
@@ -334,63 +339,85 @@ private fun rulesSummary(expiry: String, negative: Boolean): String {
         else -> stringResource(R.string.expiry_annual)
     }
     val negativeText = stringResource(if (negative) R.string.rules_negative_monthly else R.string.rules_negative_free)
-    return if (expiry == "NEVER") "$expiryText · $negativeText" else stringResource(R.string.rules_expiry, expiryText.lowercase()) + " · " + negativeText
+    return if (expiry == "NEVER") "$expiryText · $negativeText" else stringResource(R.string.rules_expiry, expiryText.lowercase()).replaceFirstChar { it.uppercase() } + " · " + negativeText
 }
 
+/** The balance at the end of each day of the period, the last one today. */
+private class Trend(val days: List<LocalDate>, val balances: List<Int>) {
+    val empty: Boolean get() = balances.size < 2
+}
+
+private fun trendOf(ledger: BankLedger, range: Int, today: LocalDate): Trend {
+    val firstKnown = ledger.daily.firstOrNull()?.first ?: return Trend(emptyList(), emptyList())
+    val rangeStart = today.minusDays(range.toLong() - 1)
+    val start = if (firstKnown.isAfter(rangeStart)) firstKnown else rangeStart
+    val byDate = ledger.daily.toMap()
+    var last = ledger.daily.lastOrNull { it.first.isBefore(start) }?.second ?: 0
+    val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.toList()
+    return Trend(days, days.map { day -> (byDate[day] ?: last).also { last = it } })
+}
+
+/** The balance in big figures on the sky; with a finger on the chart, that of the day it points at. */
 @Composable
-private fun BalanceHero(ledger: BankLedger, onSet: () -> Unit, onAdd: () -> Unit) {
-    val color = deltaColor(ledger.balance)
-    val count = remember { Animatable(0f) }
-    LaunchedEffect(ledger.balance) {
-        count.animateTo(ledger.balance.toFloat(), tween(900, easing = FastOutSlowInEasing))
-    }
-    StaccoCard(color = color.copy(alpha = 0.10f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBubble(Icons.Rounded.Savings, tint = color, container = color.copy(alpha = 0.16f), size = 52.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.bank_balance), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    Fmt.duration(count.value.toInt(), signed = true),
-                    style = MaterialTheme.typography.displayMedium,
-                    color = color,
-                )
-            }
-        }
-        ledger.todayDelta?.let {
+private fun BalanceHero(ledger: BankLedger, trend: Trend, looked: Int?) {
+    val balance = looked?.let { trend.balances.getOrNull(it) } ?: ledger.balance
+    val ink by animateColorAsState(deltaColor(balance), tween(260), label = "balance")
+    val day = looked?.let { trend.days.getOrNull(it) }
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.bank_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(10.dp))
+        AnimatedContent(day, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }, contentKey = { it != null }, contentAlignment = Alignment.Center, label = "balance-day") { shown ->
             Text(
-                stringResource(R.string.bank_today_delta, Fmt.duration(it, signed = true)),
-                style = MaterialTheme.typography.bodyMedium,
+                if (shown == null) stringResource(R.string.bank_balance) else Fmt.longDate(shown),
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
             )
         }
-        Spacer(Modifier.height(16.dp))
-        // Side by side when both fit whole, one under the other with large fonts on a narrow phone.
-        AdaptiveRow {
-            SoftButton(stringResource(R.string.bank_set), Icons.Rounded.EditCalendar, onSet)
-            SoftButton(stringResource(R.string.bank_add), Icons.Rounded.Add, onAdd)
+        RollingText(Fmt.duration(balance, signed = true), style = HeroNumber, unitStyle = HeroUnit, unitColor = ink, color = ink, rollIn = true)
+        // The line is always there, so that the chart does not move when it has nothing to say.
+        val note = when {
+            looked != null -> trend.balances.getOrNull(looked - 1)?.let { before -> (balance - before).takeIf { it != 0 } }?.let { Fmt.duration(it, signed = true) }
+            else -> ledger.todayDelta?.let { stringResource(R.string.bank_today_delta, Fmt.duration(it, signed = true)) }
         }
+        Text(note.orEmpty(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Area chart of the end-of-day balance, drawn with a sweeping reveal. */
-@Composable
-private fun BalanceChart(ledger: BankLedger, days: Int, today: LocalDate) {
-    val firstKnown = ledger.daily.firstOrNull()?.first
-    val rangeStart = today.minusDays(days.toLong() - 1)
-    val start = if (firstKnown != null && firstKnown.isAfter(rangeStart)) firstKnown else rangeStart
-    val span = java.time.temporal.ChronoUnit.DAYS.between(start, today).toInt() + 1
-    val byDate = remember(ledger) { ledger.daily.toMap() }
-    val points = remember(ledger, days) {
-        var last = ledger.daily.lastOrNull { it.first.isBefore(start) }?.second ?: 0
-        (0 until span).map { i ->
-            val d = start.plusDays(i.toLong())
-            byDate[d]?.let { last = it }
-            last
-        }
+/** Lets a drawing run past the page margins, to the edges of the screen. */
+private fun Modifier.bleed(margin: Dp): Modifier = layout { measurable, constraints ->
+    val extra = margin.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + 2 * extra, maxWidth = constraints.maxWidth + 2 * extra))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+}
+
+/** Points the chart is drawn through, whatever its days: two periods can turn into each other. */
+private const val SAMPLES = 121
+
+/** A trend as heights from 0 (bottom) to 1 (top), with the height of the zero line. */
+private class Curve(val heights: FloatArray, val zero: Float)
+
+private fun curveOf(trend: Trend): Curve {
+    val values = trend.balances
+    val high = max(60, values.max())
+    val low = min(values.min(), 0).let { if (it == 0) -high / 7 else min(-60, it) }
+    fun height(v: Float) = (v - low) / (high - low)
+    val heights = FloatArray(SAMPLES) { i ->
+        val at = i / (SAMPLES - 1f) * (values.size - 1)
+        val a = at.toInt().coerceAtMost(values.size - 2)
+        // Flat at every day and curved in between: the line never goes where the balance was not.
+        val t = (at - a).let { it * it * (3f - 2f * it) }
+        height(values[a] + (values[a + 1] - values[a]) * t)
     }
-    if (firstKnown == null || points.size < 2) {
+    return Curve(heights, height(0f))
+}
+
+/**
+ * The balance day by day, from one edge of the screen to the other. It draws itself, turns from a
+ * month into three without starting over, and a finger along it reads each day, with a tick a day.
+ */
+@Composable
+private fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, modifier: Modifier = Modifier) {
+    if (trend.empty) {
         Text(
             stringResource(R.string.bank_chart_empty),
             style = MaterialTheme.typography.bodyMedium,
@@ -398,126 +425,234 @@ private fun BalanceChart(ledger: BankLedger, days: Int, today: LocalDate) {
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 32.dp),
+                .padding(vertical = 40.dp, horizontal = 24.dp),
         )
         return
     }
-    val positive = StaccoTheme.colors.positive
-    val negative = StaccoTheme.colors.negative
-    val axis = MaterialTheme.colorScheme.outlineVariant
-    val reveal = remember(days) { Animatable(0f) }
-    LaunchedEffect(days, ledger) {
-        reveal.snapTo(0f)
-        reveal.animateTo(1f, tween(1200, easing = FastOutSlowInEasing))
+    val c = StaccoTheme.colors
+    val axis = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+    val ink = MaterialTheme.colorScheme.onSurface
+    val haptics = LocalHapticFeedback.current
+    val target = remember(trend) { curveOf(trend) }
+    val curves = remember { arrayOf(target, target) }
+    val morph = remember { Animatable(1f) }
+    if (curves[1] !== target) {
+        // From the shape on screen, even halfway between two.
+        val m = morph.value
+        curves[0] = Curve(FloatArray(SAMPLES) { curves[0].heights[it] + (curves[1].heights[it] - curves[0].heights[it]) * m }, curves[0].zero + (curves[1].zero - curves[0].zero) * m)
+        curves[1] = target
     }
-    val maxV = max(60, points.maxOrNull() ?: 0)
-    val minV = min(-60, points.minOrNull() ?: 0).let { if (points.all { p -> p >= 0 }) min(0, it / 4) else it }
+    LaunchedEffect(target) {
+        if (curves[0] === target) return@LaunchedEffect
+        morph.snapTo(0f)
+        morph.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 160f))
+    }
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { reveal.animateTo(1f, tween(1400, delayMillis = 120, easing = Motion.Travel)) }
+    val touch by animateFloatAsState(if (looked != null) 1f else 0f, tween(180), label = "chart-touch")
+    val lastLook = remember { intArrayOf(trend.days.lastIndex) }
+    if (looked != null) lastLook[0] = looked
+    val look by rememberUpdatedState(onLook)
+    val count = trend.days.size
+    val main = if (trend.balances.last() < 0) c.negative else c.positive
+    val line = remember { Path() }
+    val area = remember { Path() }
+    val description = stringResource(R.string.a11y_chart, count, Fmt.duration(trend.balances.first(), signed = true), Fmt.duration(trend.balances.last(), signed = true))
 
-    Column {
+    Column(modifier) {
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(170.dp),
+                .height(196.dp)
+                .semantics { contentDescription = description }
+                .pointerInput(count) {
+                    val pad = CHART_PAD.toPx()
+                    var day = -1
+                    fun read(x: Float) {
+                        val now = ((x - pad) / (size.width - 2 * pad) * (count - 1)).roundToInt().coerceIn(0, count - 1)
+                        if (now == day) return
+                        if (day >= 0) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                        day = now
+                        look(now)
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        day = -1
+                        // A finger that rests on the chart, or moves along it, reads it; one that
+                        // goes up or down scrolls the page.
+                        val held = withTimeoutOrNull(140) { awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } to true }
+                        val pointer = when {
+                            held == null -> down.id.takeIf { id -> currentEvent.changes.any { it.id == id && it.pressed } }
+                            else -> held.first?.id
+                        } ?: return@awaitEachGesture
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        read(currentEvent.changes.firstOrNull { it.id == pointer }?.position?.x ?: down.position.x)
+                        try {
+                            drag(pointer) { change ->
+                                read(change.position.x)
+                                change.consume()
+                            }
+                        } finally {
+                            look(null)
+                        }
+                    }
+                },
         ) {
-            val w = size.width
-            val h = size.height
-            val span = (maxV - minV).toFloat().coerceAtLeast(1f)
-            fun y(v: Int) = h - (v - minV) / span * h
-            val step = if (points.size > 1) w / (points.size - 1) else w
-            val zeroY = y(0)
+            val pad = CHART_PAD.toPx()
+            val w = size.width - 2 * pad
+            val top = 14.dp.toPx()
+            val h = size.height - top - 6.dp.toPx()
+            val m = morph.value
+            fun heightAt(i: Int) = curves[0].heights[i] + (curves[1].heights[i] - curves[0].heights[i]) * m
+            fun y(height: Float) = top + h * (1f - height)
+            val zeroY = y(curves[0].zero + (curves[1].zero - curves[0].zero) * m)
 
-            drawLine(axis, Offset(0f, zeroY), Offset(w, zeroY), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+            line.rewind()
+            area.rewind()
+            for (i in 0 until SAMPLES) {
+                val x = pad + w * i / (SAMPLES - 1)
+                if (i == 0) line.moveTo(x, y(heightAt(0))) else line.lineTo(x, y(heightAt(i)))
+            }
+            area.addPath(line)
+            // The colour goes on to the edge of the screen on both sides.
+            area.lineTo(size.width - pad, zeroY)
+            area.lineTo(pad, zeroY)
+            area.close()
 
-            val line = Path()
-            points.forEachIndexed { i, v ->
-                val x = i * step
-                if (i == 0) line.moveTo(x, y(v)) else {
-                    val px = (i - 1) * step
-                    val midX = (px + x) / 2f
-                    line.cubicTo(midX, y(points[i - 1]), midX, y(v), x, y(v))
+            drawLine(axis, Offset(0f, zeroY), Offset(size.width, zeroY), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())))
+            val end = pad + w * reveal.value
+            clipRect(right = end) {
+                drawPath(area, Brush.verticalGradient(listOf(c.positive.copy(alpha = 0.34f), c.positive.copy(alpha = 0.02f)), startY = top, endY = zeroY), alpha = 1f - 0.45f * touch)
+                if (zeroY < size.height - 8.dp.toPx()) {
+                    clipRect(top = zeroY) {
+                        drawPath(area, Brush.verticalGradient(listOf(c.negative.copy(alpha = 0.02f), c.negative.copy(alpha = 0.34f)), startY = zeroY, endY = size.height))
+                    }
                 }
+                drawPath(line, main.copy(alpha = 1f - 0.4f * touch), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-            val area = Path().apply {
-                addPath(line)
-                lineTo(w, zeroY)
-                lineTo(0f, zeroY)
-                close()
+
+            val seat = lastLook[0].coerceIn(0, count - 1).toFloat() / (count - 1)
+            fun pointAt(share: Float): Offset {
+                val at = share * (SAMPLES - 1)
+                val a = at.toInt().coerceAtMost(SAMPLES - 2)
+                return Offset(pad + w * share, y(heightAt(a) + (heightAt(a + 1) - heightAt(a)) * (at - a)))
             }
-            val lastValue = points.lastOrNull() ?: 0
-            val mainColor = if (lastValue < 0) negative else positive
-            clipRect(right = w * reveal.value) {
-                drawPath(
-                    area,
-                    Brush.verticalGradient(
-                        listOf(positive.copy(alpha = 0.28f), positive.copy(alpha = 0.04f), negative.copy(alpha = 0.04f), negative.copy(alpha = 0.28f)),
-                        startY = 0f,
-                        endY = h,
-                    ),
-                )
-                drawPath(line, mainColor, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
-            if (reveal.value > 0.98f && points.isNotEmpty()) {
-                val end = Offset(w, y(lastValue))
-                drawCircle(mainColor.copy(alpha = 0.25f), radius = 10.dp.toPx(), center = end)
-                drawCircle(mainColor, radius = 5.dp.toPx(), center = end)
+            // Today's dot, travelling with the line while it draws itself.
+            val head = pointAt(reveal.value.coerceIn(0f, 1f))
+            drawCircle(main.copy(alpha = 0.22f * (1f - touch)), radius = 10.dp.toPx(), center = head)
+            drawCircle(main.copy(alpha = 1f - 0.5f * touch), radius = 5.dp.toPx(), center = head)
+            if (touch > 0f) {
+                val at = pointAt(seat)
+                clipRect(right = at.x) { drawPath(line, main, alpha = touch, style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+                drawLine(ink.copy(alpha = 0.35f * touch), Offset(at.x, 0f), Offset(at.x, size.height), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(main.copy(alpha = 0.25f * touch), radius = 15.dp.toPx() * touch, center = at)
+                drawCircle(Color.White.copy(alpha = touch), radius = 7.dp.toPx() * touch, center = at)
+                drawCircle(main.copy(alpha = touch), radius = 4.6.dp.toPx() * touch, center = at)
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Row {
-            Text(Fmt.dayMonth(start), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.padding(horizontal = CHART_PAD).padding(top = 4.dp)) {
+            Text(Fmt.dayMonth(trend.days.first()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.relative_today), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.relative_today), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private val CHART_PAD = 20.dp
+
+/** The office days left before the hours expire, one dot each: the filled ones are those it takes to use them. */
+@Composable
+private fun DayDots(needed: Int, left: Int, modifier: Modifier = Modifier) {
+    val c = StaccoTheme.colors
+    val risk = needed > left
+    val total = left.coerceAtMost(31)
+    if (total <= 0) return
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (i in 0 until total) {
+            val used = i < needed
+            Box(
+                Modifier
+                    .size(width = 18.dp, height = 12.dp)
+                    .background(if (used) (if (risk) c.vacation else MaterialTheme.colorScheme.primary) else c.groove, RoundedCornerShape(6.dp)),
+            )
+        }
+    }
+}
+
+/** A month of the hour bank: every movement with its date, the total of the month beside its name. */
+@Composable
+private fun MonthMovements(month: YearMonth, movements: List<Movement>, onDelete: (Movement) -> Unit, modifier: Modifier = Modifier) {
+    StaccoCard(modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp)) {
+        val sum = remember(movements) { movements.sumOf { it.amount } }
+        SectionLabel(Fmt.monthYear(month), Modifier.padding(horizontal = 4.dp)) {
+            Text(Fmt.duration(sum, signed = true), style = MaterialTheme.typography.titleMedium, color = deltaColor(sum))
+        }
+        Spacer(Modifier.height(6.dp))
+        movements.forEach { movement ->
+            MovementRow(movement, onDelete = if (movement.adjustmentId != null) ({ onDelete(movement) }) else null)
         }
     }
 }
 
 @Composable
-private fun MovementRow(movement: Movement, onDelete: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun MovementRow(movement: Movement, onDelete: (() -> Unit)?) {
     val c = StaccoTheme.colors
+    val scheme = MaterialTheme.colorScheme
+    val date = Fmt.shortDate(movement.date)
+    // A day is known by its date; anything else by what it is.
     val (icon, tint, title) = when (movement.kind) {
-        MovementKind.DAY -> Triple(
-            if (movement.amount >= 0) Icons.AutoMirrored.Rounded.TrendingUp else Icons.AutoMirrored.Rounded.TrendingDown,
-            deltaColor(movement.amount),
-            stringResource(R.string.movement_day),
-        )
-        MovementKind.MANUAL -> Triple(Icons.Rounded.Tune, MaterialTheme.colorScheme.tertiary, movement.note.ifBlank { stringResource(R.string.movement_manual) })
-        MovementKind.SET_BALANCE -> Triple(Icons.Rounded.EditCalendar, MaterialTheme.colorScheme.primary, stringResource(R.string.movement_set, Fmt.duration(movement.balanceAfter, signed = true)))
+        MovementKind.DAY -> Triple(null, deltaColor(movement.amount), date)
+        MovementKind.MANUAL -> Triple(Icons.Rounded.Tune, scheme.tertiary, movement.note.ifBlank { stringResource(R.string.movement_manual) })
+        MovementKind.SET_BALANCE -> Triple(Icons.Rounded.EditCalendar, scheme.primary, stringResource(R.string.movement_set, Fmt.duration(movement.balanceAfter, signed = true)))
         MovementKind.EXPIRY -> Triple(Icons.Rounded.HourglassDisabled, c.vacation, stringResource(R.string.movement_expiry))
         MovementKind.NEGATIVE_RESET -> Triple(Icons.AutoMirrored.Rounded.Undo, c.negative, stringResource(R.string.movement_negative_reset))
     }
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 4.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBubble(icon, tint = tint, container = tint.copy(alpha = 0.14f), size = 40.dp)
-        Spacer(Modifier.width(12.dp))
+        if (icon != null) {
+            IconBubble(icon, tint = tint, container = tint.copy(alpha = 0.14f), size = 34.dp)
+        } else {
+            DeltaBar(movement.amount, tint)
+        }
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val first = if (movement.kind == MovementKind.DAY) stringResource(R.string.movement_day) else date
             Text(
-                stringResource(R.string.movement_meta, Fmt.shortDate(movement.date), Fmt.duration(movement.balanceAfter, signed = true)),
+                stringResource(R.string.movement_meta, first, Fmt.duration(movement.balanceAfter, signed = true)),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
             )
         }
         if (movement.kind != MovementKind.SET_BALANCE || movement.amount != 0) {
-            Text(
-                Fmt.duration(movement.amount, signed = true),
-                style = MaterialTheme.typography.titleMedium,
-                color = deltaColor(movement.amount),
-                modifier = Modifier
-                    .background(deltaColor(movement.amount).copy(alpha = 0.10f), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+            Spacer(Modifier.width(8.dp))
+            Text(Fmt.duration(movement.amount, signed = true), style = MaterialTheme.typography.titleMedium, color = deltaColor(movement.amount))
         }
         if (onDelete != null) {
             IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.action_delete), tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
         }
+    }
+}
+
+/** How much a day gave (up, from the middle) or took (down): an hour fills its half. */
+@Composable
+private fun DeltaBar(minutes: Int, color: Color) {
+    val groove = StaccoTheme.colors.groove
+    Canvas(Modifier.size(34.dp)) {
+        val w = 8.dp.toPx()
+        val x = (size.width - w) / 2f
+        val radius = CornerRadius(w / 2f)
+        drawRoundRect(groove, Offset(x, 0f), Size(w, size.height), radius)
+        val middle = size.height / 2f
+        val length = (minutes.coerceIn(-60, 60) / 60f) * (middle - w / 2f)
+        val top = min(middle, middle - length) - w / 2f
+        drawRoundRect(color, Offset(x, top), Size(w, kotlin.math.abs(length) + w), radius)
     }
 }
 

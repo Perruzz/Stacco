@@ -81,9 +81,6 @@
     <string name="target_recover">To recover</string>
 
     <!-- Calculation -->
-    <string name="section_calc">Today\'s numbers</string>
-    <string name="calc_standard">Standard exit</string>
-    <string name="calc_standard_sub">%1$s of work + %2$s break</string>
     <string name="calc_break">Counted break</string>
     <string name="calc_break_assumed">No break stamped: the minimum one applies</string>
     <string name="calc_break_short">%1$s break: %2$s are counted anyway</string>
@@ -172,14 +169,11 @@
     <string name="patron_every_year">Every year on %1$s</string>
 
     <!-- Calendar -->
-    <string name="calendar_title">Calendar</string>
     <string name="calendar_prev">Previous month</string>
     <string name="calendar_next">Next month</string>
     <string name="calendar_back_today">Back to today</string>
     <string name="calendar_summary">%1$s summary</string>
-    <string name="calendar_absences">Absences</string>
     <string name="calendar_bank_month">Hour bank</string>
-    <string name="calendar_worked_month">You worked %1$s at the office this month.</string>
     <string name="calendar_smart_week_rule" tools:ignore="PluralsCandidate">Remote work limit: %1$d days per week</string>
     <string name="calendar_office_list">Office days</string>
     <string name="calendar_break">break %1$s – %2$s</string>
@@ -220,7 +214,6 @@
     <string name="bank_today_delta">of which today %1$s</string>
     <string name="bank_set">Set balance</string>
     <string name="bank_add">Adjust</string>
-    <string name="bank_trend">Trend</string>
     <string name="bank_days" tools:ignore="PluralsCandidate">%1$d d</string>
     <string name="bank_chart_empty">The chart will take shape over the next few days.</string>
     <string name="bank_deadlines">Deadlines</string>
@@ -272,7 +265,6 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_profile">Profile</string>
     <string name="settings_name">Your name</string>
     <string name="settings_name_label">Name</string>
     <string name="settings_name_empty">Not set</string>
@@ -289,7 +281,6 @@
     <string name="country_brazil">Brazil</string>
     <string name="settings_optional_holidays">Carnival and Corpus Christi</string>
     <string name="settings_optional_holidays_sub">Not national holidays: turn it on if your company closes on those days</string>
-    <string name="settings_break">Lunch break</string>
     <string name="settings_min_break">Minimum break</string>
     <string name="settings_min_break_sub">A shorter break still counts as this long. One you don\'t stamp is deducted too, except on days of up to 6 hours.</string>
     <string name="settings_bank">Hour bank</string>
@@ -455,7 +446,6 @@
     <string name="calendar_plan_title">Plan your shifts</string>
     <string name="calendar_plan_hint">Pick a shift and tap the days of the month to assign it.</string>
     <string name="calendar_plan_active">Tap days to assign the shift · tap the shift again to finish.</string>
-    <string name="calendar_shifts_worked">Shifts worked</string>
     <string name="calendar_planned_hours">Planned hours</string>
     <string name="calendar_shift_line">%1$s shift</string>
     <string name="settings_mode">How you work</string>
@@ -765,4 +755,54 @@
     <string name="a11y_and">%1$s and %2$s</string>
     <string name="a11y_plus">plus %1$s</string>
     <string name="a11y_minus">minus %1$s</string>
+
+    <!-- 3.0: what the dial tells while it turns -->
+    <string name="preview_entry">In at %1$s, you leave at</string>
+    <string name="preview_break_out">Break from %1$s, back from</string>
+    <string name="preview_break_in">Back at %1$s, you leave at</string>
+    <string name="preview_exit">Leaving at %1$s</string>
+    <string name="preview_exit_bank">to the hour bank</string>
+    <string name="hero_return_now">Back now, you leave at %1$s</string>
+    <string name="farewell_day">Enjoy the rest of your day</string>
+    <string name="farewell_evening">Have a nice evening</string>
+    <string name="farewell_night">Get some rest</string>
+    <string name="farewell_since">You left at %1$s</string>
+    <!-- Words at the turning points of the day -->
+    <string name="moment_start">Off to a calm start.</string>
+    <string name="moment_lunch">Enjoy your meal.</string>
+    <string name="moment_break">A break does you good.</string>
+    <string name="moment_back">Back at it.</string>
+    <string name="moment_half">Halfway there.</string>
+    <string name="moment_last_hour">Last hour: almost there.</string>
+    <string name="moment_last_hour_weekend">Last hour, then it\'s the weekend.</string>
+    <string name="moment_last_minutes">Time to wrap things up.</string>
+    <string name="moment_overtime">Every extra minute goes to the hour bank.</string>
+    <!-- The sum of the day -->
+    <string name="sum_title">How it adds up</string>
+    <string name="sum_entry">in</string>
+    <string name="sum_work">work</string>
+    <string name="sum_break">break</string>
+    <string name="sum_exit">out</string>
+    <string name="hero_extra">Working for</string>
+    <string name="hero_extra_sub">Extra day: it all goes to the hour bank</string>
+    <string name="calendar_worked_hours">Hours worked</string>
+    <string name="a11y_chart" tools:ignore="PluralsCandidate">Trend of the last %1$d days: from %2$s to %3$s</string>
+    <!-- The settings index: what each subject is set to -->
+    <string name="settings_about">About</string>
+    <string name="settings_group_work">Your work</string>
+    <string name="settings_group_app">The app</string>
+    <string name="settings_sum_break">%1$s minimum break</string>
+    <string name="settings_sum_rounding">rounded to %1$d min</string>
+    <string name="settings_sum_no_rounding">no rounding</string>
+    <string name="settings_sum_vacation">%1$s a year</string>
+    <string name="settings_sum_unset">Not set yet</string>
+    <string name="settings_sum_smart_month">%1$d a month</string>
+    <string name="settings_sum_smart_week">%1$d a week</string>
+    <string name="settings_sum_on">On</string>
+    <string name="settings_sum_off">Off</string>
+    <string name="settings_sum_blocked">Blocked: Stacco can\'t remind you of anything</string>
+    <string name="settings_sum_none_on">All off</string>
+    <string name="settings_sum_data">Export, import or erase everything</string>
+    <string name="settings_sum_bank">%1$s · expires %2$s</string>
+    <string name="settings_sum_bank_never">%1$s · never expires</string>
 </resources>

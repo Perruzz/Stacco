@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import io.github.perruzz.stacco.ui.components.IconBubble
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.bouncyClickable
+import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -268,7 +269,7 @@ fun WeekdayToggles(selected: Set<Int>, order: List<Int>, labels: (Int) -> String
         order.forEach { day ->
             val on = day in selected
             val name = DayOfWeek.of(day).getDisplayName(TextStyle.FULL, locale)
-            val bg by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest, label = "wd-bg")
+            val bg by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else StaccoTheme.colors.groove, label = "wd-bg")
             val fg by animateColorAsState(if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, label = "wd-fg")
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
@@ -301,13 +302,14 @@ fun OptionCard(
     modifier: Modifier = Modifier,
     preview: (@Composable () -> Unit)? = null,
 ) {
-    val border by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), label = "opt-border")
-    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceContainer, label = "opt-bg")
+    val primary = MaterialTheme.colorScheme.primary
+    val border by animateColorAsState(if (selected) primary else primary.copy(alpha = 0f), label = "opt-border")
+    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f) else StaccoTheme.colors.groove, label = "opt-bg")
     Column(
         modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(bg)
-            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(20.dp))
+            .border(2.dp, border, RoundedCornerShape(22.dp))
             .bouncyClickable(pressed = 0.93f, role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
             .padding(vertical = 14.dp, horizontal = 8.dp),

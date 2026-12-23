@@ -79,6 +79,18 @@ object Fmt {
         }
     }
 
+    /** The same countdown with its units, for the big number on the sky: "2h 14m 05s", "14m 05s". */
+    fun countdownUnits(totalSeconds: Int): String {
+        val s = abs(totalSeconds)
+        val h = s / 3600
+        val m = (s % 3600) / 60
+        return if (h > 0) {
+            String.format(Locale.ROOT, "%dh %02dm %02ds", h, m, s % 60)
+        } else {
+            String.format(Locale.ROOT, "%dm %02ds", m, s % 60)
+        }
+    }
+
     fun longDate(date: LocalDate, locale: Locale = Locale.getDefault()): String =
         longDateInline(date, locale).capitalized(locale)
 

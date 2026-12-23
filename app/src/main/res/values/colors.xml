@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#FFF5FAF5</color>
-    <color name="splash_ring">#FF1F6E52</color>
-    <color name="splash_leaf">#FF3FA37A</color>
+    <color name="window_background">#FFF6F9F4</color>
+    <color name="splash_ring">#FF0E6E50</color>
+    <color name="splash_leaf">#FF0F7C52</color>
     <!-- The widget's preview in the widget picker: the same colours as the widget (Glance). -->
-    <color name="widget_background">#FFCEE9DA</color>
-    <color name="widget_primary">#FF1F6E52</color>
+    <color name="widget_background">#FFD0EADC</color>
+    <color name="widget_primary">#FF0E6E50</color>
     <color name="widget_on_primary">#FFFFFFFF</color>
-    <color name="widget_on_surface">#FF171D1A</color>
-    <color name="widget_on_surface_variant">#FF404943</color>
+    <color name="widget_on_surface">#FF15201A</color>
+    <color name="widget_on_surface_variant">#FF424E47</color>
 </resources>

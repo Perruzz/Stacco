@@ -1,104 +1,103 @@
 package io.github.perruzz.stacco.ui
 
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.platform.LocalAccessibilityManager
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.perruzz.stacco.R
-import io.github.perruzz.stacco.ui.oncall.OnCallIcon
 import io.github.perruzz.stacco.domain.DayType
 import io.github.perruzz.stacco.domain.StampSlot
 import io.github.perruzz.stacco.ui.bank.BankScreen
-import io.github.perruzz.stacco.ui.calendar.CalendarScreen
-import io.github.perruzz.stacco.ui.components.AuroraBackground
-import io.github.perruzz.stacco.ui.components.ConfettiBurst
-import io.github.perruzz.stacco.ui.components.bouncyClickable
-import io.github.perruzz.stacco.ui.settings.SettingsScreen
-import io.github.perruzz.stacco.ui.today.TodayScreen
 import io.github.perruzz.stacco.ui.bank.vacationHours
+import io.github.perruzz.stacco.ui.calendar.CalendarScreen
+import io.github.perruzz.stacco.ui.components.LeafBurst
+import io.github.perruzz.stacco.ui.components.ProvideAmbientClock
+import io.github.perruzz.stacco.ui.components.SkyBackground
+import io.github.perruzz.stacco.ui.components.SkyPulse
+import io.github.perruzz.stacco.ui.oncall.OnCallIcon
+import io.github.perruzz.stacco.ui.settings.SettingsScreen
+import io.github.perruzz.stacco.ui.theme.Motion
+import io.github.perruzz.stacco.ui.theme.StaccoTheme
+import io.github.perruzz.stacco.ui.theme.SunTimes
+import io.github.perruzz.stacco.ui.theme.skyAt
+import io.github.perruzz.stacco.ui.theme.sunTimes
+import io.github.perruzz.stacco.ui.theme.tinted
 import io.github.perruzz.stacco.ui.today.AutoTypeIcon
-import io.github.perruzz.stacco.ui.today.label
+import io.github.perruzz.stacco.ui.today.TodayScreen
 import io.github.perruzz.stacco.ui.today.icon
+import io.github.perruzz.stacco.ui.today.label
 import io.github.perruzz.stacco.ui.today.stampedMessage
 import io.github.perruzz.stacco.ui.util.Fmt
 import kotlinx.coroutines.delay
-
-enum class MainTab(val icon: ImageVector, val label: Int) {
-    TODAY(Icons.Rounded.WbTwilight, R.string.tab_today),
-    CALENDAR(Icons.Rounded.CalendarMonth, R.string.tab_calendar),
-    BANK(Icons.Rounded.Savings, R.string.tab_bank),
-    SETTINGS(Icons.Rounded.Tune, R.string.tab_settings),
-}
+import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 data class ToastData(
     val id: Long,
@@ -122,13 +121,20 @@ class ToastState {
     }
 }
 
+/** How many hours of light go by while the app opens. */
+private const val INTRO_HOURS = 5f
+
 @Composable
 fun MainShell(viewModel: MainViewModel) {
     var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
     BackHandler(enabled = tab != MainTab.TODAY) { tab = MainTab.TODAY }
     val toast = remember { ToastState() }
-    var confetti by remember { mutableIntStateOf(0) }
+    val sky = remember { SkyStage() }
+    var leaves by remember { mutableIntStateOf(0) }
     val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val c = StaccoTheme.colors
+    val dayShare by viewModel.dayShare.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -140,12 +146,25 @@ fun MainShell(viewModel: MainViewModel) {
                         actionLabel = resources.getString(R.string.action_undo),
                         onAction = { viewModel.undoStamp(event.date, event.previous) },
                     )
-                    if (event.slot == StampSlot.EXIT) confetti++
+                    scope.launch {
+                        sky.light(
+                            when (event.slot) {
+                                StampSlot.BREAK_OUT -> c.lunch
+                                StampSlot.EXIT -> c.gold
+                                else -> c.sun
+                            },
+                        )
+                    }
+                    if (event.slot == StampSlot.EXIT) leaves++
                 }
-                is UiEvent.DayCompleted -> toast.show(
-                    icon = Icons.Rounded.CheckCircle,
-                    message = resources.getString(R.string.toast_day_done, Fmt.duration(event.worked), Fmt.duration(event.delta, signed = true)),
-                )
+                // The dial has turned into the day's result: a word only when it is not in sight. The
+                // toast of the exit, with its undo, stays up.
+                is UiEvent.DayCompleted -> if (tab != MainTab.TODAY) {
+                    toast.show(
+                        icon = Icons.Rounded.CheckCircle,
+                        message = resources.getString(R.string.toast_day_done, Fmt.duration(event.worked), Fmt.duration(event.delta, signed = true)),
+                    )
+                }
                 is UiEvent.Info -> toast.show(Icons.Rounded.CheckCircle, resources.getString(event.message))
                 is UiEvent.DaysMarked -> {
                     val type = event.type
@@ -186,59 +205,122 @@ fun MainShell(viewModel: MainViewModel) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        AuroraBackground()
-        AnimatedContent(
-            targetState = tab,
-            // In landscape the navigation buttons (Android 8–9, three-button navigation) and the
-            // camera cutout sit on a side: the screens keep clear of them, the background does not.
-            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-            transitionSpec = {
-                val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                (fadeIn(tween(320, delayMillis = 70)) + slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f)) { dir * it / 7 } +
-                    scaleIn(tween(380), initialScale = 0.97f)) togetherWith
-                    (fadeOut(tween(150)) + slideOutHorizontally(tween(220)) { -dir * it / 10 })
-            },
-            label = "tabs",
-        ) { current ->
-            when (current) {
-                MainTab.TODAY -> TodayScreen(viewModel, onOpenTab = { tab = it })
-                MainTab.CALENDAR -> CalendarScreen(viewModel)
-                MainTab.BANK -> BankScreen(viewModel)
-                MainTab.SETTINGS -> SettingsScreen(viewModel)
+    ProvideAmbientClock {
+        CompositionLocalProvider(LocalSkyStage provides sky) {
+            Box(Modifier.fillMaxSize()) {
+                val minutes by viewModel.clockMinutes.collectAsStateWithLifecycle()
+                val date by viewModel.currentDate.collectAsStateWithLifecycle()
+                val sun = remember(date) { sunTimes(date, ZoneId.systemDefault()) }
+                val hour = minutes / 60f
+                ShellSky(hour, sun, tab, sky)
+                AnimatedContent(
+                    targetState = tab,
+                    // In landscape the navigation buttons (Android 8–9, three-button navigation) and the
+                    // camera cutout sit on a side: the screens keep clear of them, the background does not.
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                    transitionSpec = {
+                        val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        (fadeIn(tween(300, delayMillis = 60)) + slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 340f)) { dir * it / 6 }) togetherWith
+                            (fadeOut(tween(130)) + slideOutHorizontally(tween(240, easing = Motion.Arrive)) { -dir * it / 9 })
+                    },
+                    label = "tabs",
+                ) { current ->
+                    when (current) {
+                        MainTab.TODAY -> TodayScreen(viewModel, onOpenTab = { tab = it })
+                        MainTab.CALENDAR -> CalendarScreen(viewModel)
+                        MainTab.BANK -> BankScreen(viewModel)
+                        MainTab.SETTINGS -> SettingsScreen(viewModel)
+                    }
+                }
+                StatusBarScrim(hour, sun, Modifier.align(Alignment.TopCenter))
+                LeafBurst(trigger = leaves, origin = { sky.center })
+                BottomScrim(Modifier.align(Alignment.BottomCenter))
+                ToastHost(
+                    state = toast,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 90.dp, start = 16.dp, end = 16.dp),
+                )
+                StaccoNavBar(
+                    selected = tab,
+                    onSelect = { tab = it },
+                    dayShare = dayShare,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
-        StatusBarScrim(Modifier.align(Alignment.TopCenter))
-        ConfettiBurst(trigger = confetti)
-        ToastHost(
-            state = toast,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 92.dp, start = 16.dp, end = 16.dp),
-        )
-        StaccoNavBar(
-            selected = tab,
-            onSelect = { tab = it },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 
-/** Content scrolls under a soft fade instead of colliding with the status bar icons. */
+/**
+ * The sky behind the four tabs: one landscape, seen a little further along at each of them. As the
+ * app opens, the last hours of light go by in a moment.
+ */
 @Composable
-fun StatusBarScrim(modifier: Modifier = Modifier) {
+private fun ShellSky(hour: Float, sun: SunTimes, tab: MainTab, sky: SkyStage) {
+    var opened by rememberSaveable { mutableStateOf(false) }
+    val intro = remember { Animatable(if (opened) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        intro.animateTo(1f, tween(1900, easing = Motion.Travel))
+        opened = true
+    }
+    val today = tab == MainTab.TODAY
+    val pan = animateFloatAsState(tab.ordinal.toFloat(), spring(dampingRatio = 0.95f, stiffness = 90f), label = "sky-pan")
+    val reach = animateFloatAsState(if (today) 0.86f else 0.58f, spring(dampingRatio = 1f, stiffness = 120f), label = "sky-reach")
+    val hills = animateFloatAsState(if (today) 1f else 0f, spring(dampingRatio = 1f, stiffness = 120f), label = "sky-hills")
+    val turn = animateFloatAsState(sky.turn, spring(dampingRatio = 0.95f, stiffness = 120f), label = "sky-turn")
+    SkyBackground(
+        hour = { hour - (1f - intro.value) * INTRO_HOURS + turn.value },
+        sun = sun,
+        reach = { reach.value },
+        hills = { hills.value },
+        pan = { pan.value },
+        alive = today,
+        pulse = SkyPulse(center = { sky.center }, progress = { sky.pulse.value }, color = sky.pulseColor),
+    )
+}
+
+/** Content scrolls under a soft fade in the colour of the sky instead of colliding with the status bar icons. */
+@Composable
+private fun StatusBarScrim(hour: Float, sun: SunTimes, modifier: Modifier = Modifier) {
+    val dark = StaccoTheme.dark
+    val tint = StaccoTheme.skyTint
+    val color = remember(hour, sun, dark, tint) { skyAt(hour, sun, dark).let { if (tint.isSpecified) it.tinted(tint, 0.55f) else it }.top }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val color = MaterialTheme.colorScheme.background
+    val shown = remember { Animatable(0f) }
+    // Not while the light of the opening goes by: the colour is that of its end.
+    LaunchedEffect(Unit) { shown.animateTo(1f, tween(500, delayMillis = 1500)) }
     Box(
         modifier
             .fillMaxWidth()
-            .height(top + 18.dp)
+            .height(top + 14.dp)
+            .graphicsLayer { alpha = shown.value }
             .background(
                 Brush.verticalGradient(
-                    0f to color.copy(alpha = 0.94f),
-                    0.6f to color.copy(alpha = 0.75f),
+                    0f to color.copy(alpha = 0.92f),
+                    0.62f to color.copy(alpha = 0.72f),
                     1f to color.copy(alpha = 0f),
+                ),
+            ),
+    )
+}
+
+/** The page fades out behind the navigation bar, instead of showing through around it. */
+@Composable
+private fun BottomScrim(modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.background
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(bottom + 112.dp)
+            .background(
+                Brush.verticalGradient(
+                    0f to color.copy(alpha = 0f),
+                    0.45f to color.copy(alpha = 0.72f),
+                    0.8f to color.copy(alpha = 0.96f),
+                    1f to color,
                 ),
             ),
     )
@@ -266,30 +348,39 @@ private fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
     }
     AnimatedContent(
         targetState = current,
+        contentKey = { it?.id },
         transitionSpec = {
-            (slideInVertically(spring(dampingRatio = 0.7f, stiffness = 500f)) { it } + fadeIn()) togetherWith
-                (slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(180)))
+            // It grows out of the navigation bar and goes back into it.
+            val origin = TransformOrigin(0.5f, 1f)
+            (scaleIn(spring(dampingRatio = 0.66f, stiffness = 420f), initialScale = 0.55f, transformOrigin = origin) +
+                slideInVertically(spring(dampingRatio = 0.74f, stiffness = 420f)) { it } + fadeIn(tween(140))) togetherWith
+                (scaleOut(tween(220), targetScale = 0.7f, transformOrigin = origin) + slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(170))) using
+                SizeTransform(clip = false)
         },
+        contentAlignment = Alignment.BottomCenter,
         modifier = modifier,
         label = "toast",
     ) { data ->
         if (data != null) {
             Surface(
-                shape = CircleShape,
+                shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                shadowElevation = 8.dp,
+                shadowElevation = 6.dp,
                 // Read out as it appears, without moving the TalkBack focus away.
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             ) {
                 Row(
-                    Modifier.padding(start = 18.dp, end = if (data.actionLabel != null) 6.dp else 20.dp, top = 6.dp, bottom = 6.dp),
+                    Modifier.padding(start = 10.dp, end = if (data.actionLabel != null) 6.dp else 20.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(data.icon, contentDescription = null, tint = MaterialTheme.colorScheme.inversePrimary, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
+                    val accent = MaterialTheme.colorScheme.inversePrimary
+                    Box(Modifier.size(36.dp).background(accent.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(data.icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         data.message,
                         style = MaterialTheme.typography.bodyMedium,
@@ -299,97 +390,13 @@ private fun ToastHost(state: ToastState, modifier: Modifier = Modifier) {
                     )
                     if (data.actionLabel != null && data.onAction != null) {
                         TextButton(onClick = { data.onAction.invoke(); state.dismiss() }) {
-                            Text(data.actionLabel, color = MaterialTheme.colorScheme.inversePrimary)
+                            Text(data.actionLabel, color = accent)
                         }
                     }
                 }
             }
         } else {
             Spacer(Modifier.size(0.dp))
-        }
-    }
-}
-
-@Composable
-internal fun StaccoNavBar(selected: MainTab, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier
-            .navigationBarsPadding()
-            .padding(bottom = 12.dp, start = 12.dp, end = 12.dp),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 12.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-    ) {
-        Row(
-            Modifier
-                .padding(6.dp)
-                .selectableGroup(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MainTab.entries.forEach { tab ->
-                val isSelected = tab == selected
-                NavItem(
-                    tab = tab,
-                    selected = isSelected,
-                    onClick = { onSelect(tab) },
-                    // Measured after the others: on a narrow screen with large fonts the label
-                    // shrinks instead of pushing the last tab out of the bar.
-                    modifier = if (isSelected) Modifier.weight(1f, fill = false) else Modifier,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NavItem(tab: MainTab, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val background by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        spring(stiffness = 500f),
-        label = "nav-bg",
-    )
-    val foreground by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        label = "nav-fg",
-    )
-    val bounce = remember { Animatable(1f) }
-    LaunchedEffect(selected) {
-        if (selected) {
-            bounce.animateTo(1.28f, spring(stiffness = 900f))
-            bounce.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 420f))
-        }
-    }
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(background)
-            .bouncyClickable(pressed = 0.9f, role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected }
-            .animateContentSize(spring(dampingRatio = 0.75f, stiffness = 500f))
-            .padding(horizontal = if (selected) 18.dp else 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = tab.icon,
-            // Once selected the name is written beside it: said once, not twice.
-            contentDescription = if (selected) null else stringResource(tab.label),
-            tint = foreground,
-            modifier = Modifier
-                .size(24.dp)
-                .graphicsLayer { scaleX = bounce.value; scaleY = bounce.value },
-        )
-        if (selected) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(tab.label),
-                style = MaterialTheme.typography.labelLarge,
-                color = foreground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
         }
     }
 }

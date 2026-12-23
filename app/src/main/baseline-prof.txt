@@ -1,0 +1,4 @@
+# Compiled ahead of time as the app is installed, instead of while it is being used: the first
+# openings are as smooth as the later ones. R8 rewrites these names for the release build.
+HSPLio/github/perruzz/stacco/**->**(**)**
+Lio/github/perruzz/stacco/**;

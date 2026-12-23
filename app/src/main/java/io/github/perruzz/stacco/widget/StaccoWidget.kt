@@ -1,12 +1,18 @@
 package io.github.perruzz.stacco.widget
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import androidx.compose.ui.unit.sp
 import androidx.glance.Button
 import androidx.glance.ButtonDefaults
@@ -126,6 +132,26 @@ class StampWidgetAction : ActionCallback {
     }
 }
 
+/** A ring filled up to [share], as a mask to be tinted with the colour of the theme in use. */
+private fun dayRing(share: Float): Bitmap {
+    val side = 96
+    val stroke = side * 0.15f
+    val bitmap = createBitmap(side, side)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = stroke
+        strokeCap = Paint.Cap.ROUND
+        color = Color.argb(64, 255, 255, 255)
+    }
+    val inset = stroke / 2f + 1f
+    val box = RectF(inset, inset, side - inset, side - inset)
+    canvas.drawOval(box, paint)
+    paint.color = Color.WHITE
+    canvas.drawArc(box, -90f, 360f * share.coerceIn(0.01f, 1f), false, paint)
+    return bitmap
+}
+
 /** The line above the big value and the value itself. */
 private fun widgetTexts(s: TodaySnapshot?, ready: Boolean, context: Context): Pair<String, String> = when {
     s == null -> (if (ready) context.getString(R.string.widget_setup) else "") to "Stacco"
@@ -171,13 +197,15 @@ private fun WidgetBody(s: TodaySnapshot?, ready: Boolean, context: Context) {
     ) {
         if (fit.header) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                // The working day as a small ring, like the first tab of the app; the mark without one.
+                val share = s?.dayShare
                 Image(
-                    provider = ImageProvider(R.drawable.ic_stat_stacco),
+                    provider = if (share != null) ImageProvider(dayRing(share)) else ImageProvider(R.drawable.ic_stat_stacco),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(colors.primary),
-                    modifier = GlanceModifier.size(18.dp),
+                    modifier = GlanceModifier.size(WIDGET_RING.dp),
                 )
-                Spacer(GlanceModifier.width(6.dp))
+                Spacer(GlanceModifier.width(7.dp))
                 Text(
                     "Stacco",
                     style = TextStyle(color = colors.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp),
