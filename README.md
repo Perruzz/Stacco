@@ -43,6 +43,11 @@ Sai sempre a che ora puoi *staccare*.
 </table>
 </div>
 
+## 🚀 Novità della 2.1
+
+- **Portoghese brasiliano**: tutta l'app, con widget, notifiche ed export CSV. La lingua si sceglie da un elenco in *Impostazioni → Aspetto* (Android 13 o successivo), oppure segue quella del telefono.
+- **Festività del Brasile**: in *Impostazioni → Orario di lavoro* scegli se contano le feste nazionali italiane o brasiliane; al primo avvio Stacco propone il paese dalla lingua del telefono. Carnevale e Corpus Domini, che in Brasile dipendono dall'azienda, hanno un interruttore a parte.
+
 ## 🚀 Novità della 2.0
 
 La 2.0 è la versione pronta per Google Play, dopo cinque revisioni complete: calcoli, interfaccia, funzionamento in background, conformità e collaudo finale.
@@ -237,6 +242,10 @@ Stacco è gratuita e open source. Se ti fa uscire in orario, puoi offrirmi un ca
 <summary>🇬🇧 English</summary>
 
 **Stacco** (Italian for *clocking off*) is a calm, animated Android app to track badge stamps, lunch breaks, shifts and your **hour bank** (time bank / flexitime balance).
+
+**What's new in 2.1**:
+- **Brazilian Portuguese**, widget, notifications and CSV export included: pick the language from a list in *Settings → Appearance* (Android 13+), or let it follow your phone.
+- **Brazilian public holidays**: choose Italy or Brazil in *Settings → Working hours*; the setup suggests the country from your phone's language. Carnival and Corpus Christi, which in Brazil are up to the company, have their own switch.
 
 **What's new in 2.0**, the release ready for Google Play after five full reviews:
 - **24/7 on-call duty**: on-call days, an intervention timer that also runs on the lock screen, and a recovery account kept apart from the hour bank, with a warning before the hours expire.
