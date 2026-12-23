@@ -68,8 +68,8 @@ android {
     }
 
     bundle {
-        // Every language in every install: Stacco switches between Italian and English from its
-        // own settings, whatever the phone's language (see Localized.kt).
+        // Every language in every install: Stacco has its own language setting, whatever the
+        // phone's language (see Localized.kt).
         language { enableSplit = false }
     }
 

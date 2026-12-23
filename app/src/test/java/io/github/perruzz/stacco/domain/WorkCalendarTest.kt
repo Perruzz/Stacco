@@ -14,10 +14,10 @@ class WorkCalendarTest {
 
     @Test
     fun `easter dates`() {
-        assertEquals(d("2024-03-31"), ItalianHolidays.easterSunday(2024))
-        assertEquals(d("2025-04-20"), ItalianHolidays.easterSunday(2025))
-        assertEquals(d("2026-04-05"), ItalianHolidays.easterSunday(2026))
-        assertEquals(d("2027-03-28"), ItalianHolidays.easterSunday(2027))
+        assertEquals(d("2024-03-31"), easterSunday(2024))
+        assertEquals(d("2025-04-20"), easterSunday(2025))
+        assertEquals(d("2026-04-05"), easterSunday(2026))
+        assertEquals(d("2027-03-28"), easterSunday(2027))
     }
 
     @Test
@@ -41,7 +41,7 @@ class WorkCalendarTest {
         assertEquals(Holiday.IMMACULATE, cal.holiday(d("2026-12-08")))
         assertNull(WorkCalendar(WorkSettings(), emptyMap()).holiday(d("2026-12-07")))
         // It still counts when national holidays are turned off.
-        val noNational = WorkCalendar(WorkSettings(italianHolidays = false, patronDay = 1207), emptyMap())
+        val noNational = WorkCalendar(WorkSettings(nationalHolidays = false, patronDay = 1207), emptyMap())
         assertEquals(Holiday.PATRON, noNational.holiday(d("2026-12-07")))
         assertNull(noNational.holiday(d("2026-12-08")))
     }

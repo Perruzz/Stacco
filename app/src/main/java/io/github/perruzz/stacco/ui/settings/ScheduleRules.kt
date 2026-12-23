@@ -23,9 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.TheaterComedy
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.material3.Button
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.domain.Engine
+import io.github.perruzz.stacco.domain.HolidayCountry
 import io.github.perruzz.stacco.domain.Rounding
 import io.github.perruzz.stacco.domain.RoundingDirection
 import io.github.perruzz.stacco.domain.RoundingSettings
@@ -84,17 +88,20 @@ private fun weekOrder(work: WorkSettings): List<DayOfWeek> {
 }
 
 @Composable
-private fun dayName(day: DayOfWeek, style: TextStyle = TextStyle.FULL_STANDALONE): String {
+private fun dayName(day: DayOfWeek): String {
     val locale = LocalConfiguration.current.locales[0]
-    return day.getDisplayName(style, locale).replaceFirstChar { it.titlecase(locale) }
+    return day.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
 }
+
+@Composable
+private fun shortDayName(day: DayOfWeek): String = Fmt.weekdayNarrow(day, LocalConfiguration.current.locales[0])
 
 /** "Same every day" or the weekdays that differ, e.g. "Ven 4h". */
 @Composable
 fun weekHoursSummary(work: WorkSettings): String {
     val custom = weekOrder(work).filter { work.dailyByDay[it.value]?.let { minutes -> minutes != work.dailyMinutes } == true }
     if (custom.isEmpty()) return stringResource(R.string.settings_daily_by_day_same)
-    return custom.map { "${dayName(it, TextStyle.SHORT_STANDALONE)} ${Fmt.duration(work.dailyFor(it))}" }.joinToString(" · ")
+    return custom.map { "${shortDayName(it)} ${Fmt.duration(work.dailyFor(it))}" }.joinToString(" · ")
 }
 
 /** Hours per working weekday: each day can differ from the daily hours (short Friday, part-time). */
@@ -178,6 +185,64 @@ fun WeekHoursDialog(work: WorkSettings, onDismiss: () -> Unit, onSave: (Map<Int,
         )
     }
 }
+
+/**
+ * The holidays that are days off: the national ones, of the country chosen under the switch, and
+ * the town's own. With shifts they are only shown on the calendar. Shared by the settings and the
+ * setup; [onChange] gets the change to make.
+ */
+@Composable
+fun HolidaySection(work: WorkSettings, onPatron: () -> Unit, onChange: ((WorkSettings) -> WorkSettings) -> Unit) {
+    SwitchRow(
+        icon = Icons.Rounded.Celebration,
+        title = stringResource(R.string.settings_holidays),
+        subtitle = stringResource(if (work.mode == WorkMode.SHIFTS) R.string.settings_holidays_sub_shifts else R.string.settings_holidays_sub),
+        checked = work.nationalHolidays,
+        onCheckedChange = { on -> onChange { it.copy(nationalHolidays = on) } },
+    )
+    AnimatedVisibility(work.nationalHolidays, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        Column {
+            SingleChoiceSegmentedButtonRow(Modifier.padding(start = 54.dp, bottom = 8.dp).then(SegmentRowModifier)) {
+                HolidayCountry.entries.forEachIndexed { index, country ->
+                    SegmentedButton(
+                        selected = work.holidayCountry == country,
+                        onClick = { onChange { it.copy(holidayCountry = country) } },
+                        shape = SegmentedButtonDefaults.itemShape(index, HolidayCountry.entries.size),
+                        modifier = Modifier.fillMaxHeight(),
+                        contentPadding = SegmentPadding,
+                        icon = {},
+                    ) { SegmentLabel(stringResource(country.label)) }
+                }
+            }
+            AnimatedVisibility(work.holidayCountry == HolidayCountry.BRAZIL, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                SwitchRow(
+                    icon = Icons.Rounded.TheaterComedy,
+                    title = stringResource(R.string.settings_optional_holidays),
+                    subtitle = stringResource(R.string.settings_optional_holidays_sub),
+                    checked = work.optionalHolidays,
+                    onCheckedChange = { on -> onChange { it.copy(optionalHolidays = on) } },
+                )
+            }
+        }
+    }
+    SettingRow(
+        icon = Icons.Rounded.LocationCity,
+        title = stringResource(R.string.settings_patron),
+        subtitle = stringResource(R.string.settings_patron_sub),
+        value = if (work.patronDay > 0) {
+            Fmt.dayMonth(LocalDate.of(2024, work.patronDay / 100, work.patronDay % 100))
+        } else {
+            stringResource(R.string.settings_patron_none)
+        },
+        onClick = onPatron,
+    )
+}
+
+private val HolidayCountry.label: Int
+    get() = when (this) {
+        HolidayCountry.ITALY -> R.string.country_italy
+        HolidayCountry.BRAZIL -> R.string.country_brazil
+    }
 
 /** The company rounding rules, with a live example. */
 @Composable
@@ -297,7 +362,7 @@ fun scheduleSummary(schedule: Schedule): String {
             if (runs.isEmpty() || week.indexOf(runs.last().last()) != week.indexOf(day) - 1) runs += mutableListOf(day) else runs.last() += day
         }
     }
-    val short = week.associateWith { dayName(it, TextStyle.SHORT_STANDALONE) }
+    val short = week.associateWith { shortDayName(it) }
     val days = runs.joinToString(", ") { run ->
         if (run.size >= 3) "${short[run.first()]}–${short[run.last()]}" else run.joinToString(", ") { short.getValue(it) }
     }

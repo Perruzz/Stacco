@@ -1,0 +1,784 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tabs -->
+    <string name="tab_today">Hoje</string>
+    <string name="tab_calendar">Calendário</string>
+    <string name="tab_bank">Banco de horas</string>
+    <string name="tab_settings">Configurações</string>
+
+    <!-- Common actions -->
+    <string name="action_back">Voltar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_now">Agora</string>
+    <string name="action_remove">Remover</string>
+    <string name="action_save">Salvar</string>
+    <string name="action_undo">Desfazer</string>
+
+    <!-- Greetings -->
+    <string name="greeting_morning">Bom dia</string>
+    <string name="greeting_afternoon">Boa tarde</string>
+    <string name="greeting_evening">Boa noite</string>
+    <string name="greeting_night">Boa noite</string>
+    <string name="greeting_with_name">%1$s, %2$s</string>
+    <string name="today_date">%1$s</string>
+
+    <!-- Day types -->
+    <string name="type_office">Presencial</string>
+    <string name="type_office_short">Presencial</string>
+    <string name="type_smart">Home office</string>
+    <string name="type_smart_short">Home office</string>
+    <string name="type_travel">Viagem a trabalho</string>
+    <string name="type_travel_short">Viagem</string>
+    <string name="type_vacation">Férias</string>
+    <string name="type_sick">Atestado</string>
+    <string name="type_holiday">Feriado</string>
+    <string name="type_holiday_short">Feriado</string>
+    <string name="type_rest">Folga</string>
+    <string name="type_auto">Automático</string>
+    <string name="daytype_dialog_title">Que tipo de dia é hoje?</string>
+
+    <!-- Stamps -->
+    <string name="slot_entry">Entrada</string>
+    <string name="slot_break_out">Intervalo</string>
+    <string name="slot_break_in">Retorno</string>
+    <string name="slot_exit">Saída</string>
+    <string name="stamp_entry">Registrar entrada</string>
+    <string name="stamp_break_out">Iniciar intervalo</string>
+    <string name="stamp_break_in">Voltar do intervalo</string>
+    <string name="stamp_exit">Registrar saída</string>
+    <string name="stamp_skip_break">Sair sem intervalo</string>
+    <string name="stamps_break_actual">intervalo de %1$s</string>
+    <string name="stamps_break_live">em andamento · %1$s</string>
+    <string name="stamps_worked">trabalhou %1$s</string>
+    <string name="stamps_break_assumed">Nenhum intervalo registrado: o mínimo de %1$s é descontado.</string>
+    <string name="section_stamps">Registros de ponto</string>
+
+    <!-- Toasts -->
+    <string name="toast_stamped_entry">Entrada registrada às %1$s</string>
+    <string name="toast_stamped_break_out">Bom almoço! Intervalo desde as %1$s</string>
+    <string name="toast_stamped_break_in">De volta ao trabalho às %1$s</string>
+    <string name="toast_stamped_exit">Saída registrada às %1$s: bom descanso!</string>
+    <string name="toast_day_done">Dia concluído: você trabalhou %1$s (%2$s)</string>
+
+    <!-- Hero -->
+    <string name="hero_ready">Vamos começar o dia?</string>
+    <string name="hero_preview">Entrando agora, você sai às %1$s</string>
+    <string name="hero_left">Você sai em</string>
+    <string name="hero_at">às %1$s</string>
+    <string name="hero_break">Em intervalo há</string>
+    <string name="hero_overtime">Já pode sair!</string>
+    <string name="hero_overtime_since">Passou das %1$s</string>
+    <string name="hero_done">Dia concluído</string>
+    <string name="hero_delta">%1$s no banco</string>
+    <string name="target_standard">Padrão</string>
+    <string name="target_bank">Com banco de horas</string>
+    <string name="target_bank_long">Com o banco de horas</string>
+    <string name="target_recover">Para repor</string>
+
+    <!-- Calculation -->
+    <string name="section_calc">O cálculo de hoje</string>
+    <string name="calc_standard">Saída padrão</string>
+    <string name="calc_standard_sub">%1$s de trabalho + %2$s de intervalo</string>
+    <string name="calc_break">Intervalo considerado</string>
+    <string name="calc_break_assumed">Nenhum intervalo registrado: vale o mínimo</string>
+    <string name="calc_break_short">Intervalo de %1$s: conta como %2$s</string>
+    <string name="calc_break_ongoing">Em andamento: %1$s até agora</string>
+    <string name="calc_break_ok">Intervalo real, dentro dos limites</string>
+    <string name="calc_bank_early">Com o banco de horas</string>
+    <string name="calc_bank_early_sub">Você usa %1$s · sobram %2$s</string>
+    <string name="calc_bank_capped">" · no máximo %1$s por dia"</string>
+    <string name="calc_bank_no_flex">As horas mínimas são iguais às diárias: o banco de horas não pode encurtar o seu dia.</string>
+    <string name="calc_bank_recover">Para repor o saldo</string>
+    <string name="calc_bank_recover_sub">Você repõe %1$s e zera o saldo</string>
+    <string name="calc_bank_recover_plan">Reponha %1$s hoje ou %2$s por dia até o fim do mês</string>
+    <string name="calc_minimum">Saída mais cedo possível</string>
+    <string name="calc_minimum_sub">Mínimo de %1$s de trabalho</string>
+    <string name="calc_extra_day">Dia extra: cada minuto trabalhado vai para o banco de horas.</string>
+    <string name="calc_issue_order">Os horários estão fora de ordem: confira os registros.</string>
+    <string name="calc_issue_order_short">Confira os horários</string>
+    <string name="calc_issue_break">Falta o fim do intervalo: adicione para fechar o dia.</string>
+
+    <!-- Bank card & alerts -->
+    <string name="bank_card_title">Banco de horas</string>
+    <string name="bank_card_today">Hoje %1$s</string>
+    <string name="alert_expiry">%1$s vencem em %2$s</string>
+    <string name="alert_expiry_no_flex">As horas mínimas são iguais às diárias: para usar esse saldo, é preciso pedir uma ausência.</string>
+    <plurals name="alert_expiry_plan">
+        <item quantity="one">Saindo até %2$s mais cedo, basta %1$d dia presencial (restam %3$d).</item>
+        <item quantity="many">Saindo até %2$s mais cedo, você precisa de %1$d dias presenciais (restam %3$d).</item>
+        <item quantity="other">Saindo até %2$s mais cedo, você precisa de %1$d dias presenciais (restam %3$d).</item>
+    </plurals>
+    <plurals name="alert_expiry_risk">
+        <item quantity="one">Dias presenciais restantes: %1$d. Mesmo saindo %2$s mais cedo, você não vai conseguir usar tudo.</item>
+        <item quantity="many">Restam %1$d dias presenciais: mesmo saindo %2$s mais cedo todos os dias, você não vai conseguir usar tudo.</item>
+        <item quantity="other">Restam %1$d dias presenciais: mesmo saindo %2$s mais cedo todos os dias, você não vai conseguir usar tudo.</item>
+    </plurals>
+    <string name="alert_negative">Reponha %1$s até %2$s</string>
+    <plurals name="alert_negative_plan">
+        <item quantity="one">Basta ficar %1$s a mais no seu último dia presencial.</item>
+        <item quantity="many">Cerca de %1$s a mais por dia nos próximos %2$d dias presenciais.</item>
+        <item quantity="other">Cerca de %1$s a mais por dia nos próximos %2$d dias presenciais.</item>
+    </plurals>
+    <string name="alert_negative_last">O mês está acabando: reponha hoje ou fale com o RH.</string>
+
+    <!-- Smart / away / rest -->
+    <string name="smart_title">Hoje você trabalha de casa</string>
+    <string name="smart_body">Sem ponto para bater: o banco de horas fica parado. Aproveite o silêncio.</string>
+    <string name="smart_quota_month">%1$d de %2$d dias de home office em %3$s</string>
+    <string name="smart_quota_week">%1$d de %2$d dias de home office nesta semana</string>
+    <string name="smart_left">restam %1$d</string>
+    <string name="smart_switch">Hoje estou no escritório</string>
+    <string name="away_vacation_title">Boas férias!</string>
+    <string name="away_vacation_body">Desligue de verdade: hoje não tem ponto para bater.</string>
+    <string name="away_sick_title">Melhoras!</string>
+    <string name="away_sick_body">Pense só em se recuperar: o banco de horas fica parado.</string>
+    <string name="away_holiday_title">Bom feriado!</string>
+    <string name="away_holiday_body">Hoje é feriado: não tem ponto para bater.</string>
+    <string name="away_holiday_named">Hoje é feriado: %1$s.</string>
+    <string name="away_change">Mudar o tipo de dia</string>
+    <string name="rest_title">Dia de folga</string>
+    <string name="rest_body">É %1$s: o banco de horas fica parado. Se você trabalhar, cada minuto vai para o banco de horas.</string>
+    <string name="rest_work">Vou trabalhar: registrar entrada</string>
+
+    <!-- Holidays -->
+    <string name="holiday_new_year">Ano-Novo</string>
+    <string name="holiday_epiphany">Dia de Reis</string>
+    <string name="holiday_easter">Páscoa</string>
+    <string name="holiday_easter_monday">Segunda-feira de Páscoa</string>
+    <string name="holiday_liberation">Libertação da Itália</string>
+    <string name="holiday_labour">Dia do Trabalho</string>
+    <string name="holiday_republic">Dia da República Italiana</string>
+    <string name="holiday_assumption">Assunção de Nossa Senhora</string>
+    <string name="holiday_st_francis">São Francisco de Assis</string>
+    <string name="holiday_all_saints">Dia de Todos os Santos</string>
+    <string name="holiday_immaculate">Imaculada Conceição</string>
+    <string name="holiday_christmas">Natal</string>
+    <string name="holiday_st_stephen">Santo Estêvão</string>
+    <string name="holiday_carnival">Carnaval</string>
+    <string name="holiday_good_friday">Sexta-feira Santa</string>
+    <string name="holiday_tiradentes">Tiradentes</string>
+    <string name="holiday_corpus_christi">Corpus Christi</string>
+    <string name="holiday_independence">Independência do Brasil</string>
+    <string name="holiday_aparecida">Nossa Senhora Aparecida</string>
+    <string name="holiday_all_souls">Finados</string>
+    <string name="holiday_proclamation">Proclamação da República</string>
+    <string name="holiday_black_awareness">Dia da Consciência Negra</string>
+    <string name="holiday_patron">Feriado municipal</string>
+    <string name="settings_patron">Feriado municipal</string>
+    <string name="settings_patron_sub">Padroeiro ou aniversário da cidade onde você trabalha, se a empresa fecha</string>
+    <string name="settings_patron_none">Nenhum</string>
+    <string name="patron_every_year">Todo ano, em %1$s</string>
+
+    <!-- Calendar -->
+    <string name="calendar_title">Calendário</string>
+    <string name="calendar_prev">Mês anterior</string>
+    <string name="calendar_next">Próximo mês</string>
+    <string name="calendar_back_today">Voltar para hoje</string>
+    <string name="calendar_summary">Resumo de %1$s</string>
+    <string name="calendar_absences">Ausências</string>
+    <string name="calendar_bank_month">Banco de horas</string>
+    <string name="calendar_worked_month">Você trabalhou %1$s presencialmente neste mês.</string>
+    <string name="calendar_smart_week_rule">Limite de home office: %1$d dias por semana</string>
+    <string name="calendar_office_list">Dias presenciais</string>
+    <string name="calendar_break">intervalo %1$s – %2$s</string>
+    <string name="calendar_break_assumed">intervalo mínimo de %1$s (não registrado)</string>
+    <string name="calendar_incomplete">Em andamento</string>
+    <string name="missing_exit_title">Falta a saída de %1$s</string>
+    <string name="missing_exit_body">Enquanto você não adicionar, esse dia fica fora do banco de horas. Se você não estava trabalhando, mude o tipo de dia no Calendário.</string>
+    <string name="missing_exit_action">Adicionar saída</string>
+    <string name="missing_exit_pick">Saída de %1$s</string>
+    <string name="calendar_missing_exit">Falta a saída</string>
+    <string name="fix_day_title">Algo não bate nos registros de %1$s</string>
+    <string name="fix_day_body">Por exemplo, um intervalo que não foi encerrado: até você corrigir, esse dia fica fora do banco de horas.</string>
+    <string name="fix_day_action">Corrigir</string>
+    <string name="calendar_fix">Precisa de correção</string>
+    <string name="calendar_no_shifts">Adicione seus turnos em Configurações para planejá-los aqui no calendário.</string>
+    <string name="relative_today">Hoje</string>
+    <string name="relative_yesterday">Ontem</string>
+    <string name="relative_tomorrow">Amanhã</string>
+
+    <!-- Day sheet -->
+    <string name="day_type">Tipo de dia</string>
+    <string name="day_smart_over">Você passou do limite de home office (%1$d de %2$d).</string>
+    <string name="day_worked">Trabalhado</string>
+    <string name="day_break">Intervalo</string>
+    <string name="day_bank">Saldo</string>
+    <string name="day_leave">Horas de ausência</string>
+    <string name="day_leave_sub">Encurtam o dia e são descontadas das férias; o tempo a mais vai para o banco de horas</string>
+    <string name="day_rest_hint">Dia de folga. Se você trabalhar, cada minuto vai para o banco de horas.</string>
+    <string name="day_note">Observações</string>
+    <string name="day_clear">Apagar dia</string>
+    <string name="day_clear_title">Apagar este dia?</string>
+    <string name="day_clear_text">Os registros, o tipo, as horas de ausência e as observações deste dia serão apagados.</string>
+    <string name="day_clear_text_on_call">Os registros, o tipo, as horas de ausência e as observações deste dia serão apagados junto com o sobreaviso, incluindo acionamentos e compensação.</string>
+
+    <!-- Bank screen -->
+    <string name="bank_title">Banco de horas</string>
+    <string name="bank_balance">Saldo atual</string>
+    <string name="bank_today_delta">sendo %1$s de hoje</string>
+    <string name="bank_set">Definir saldo</string>
+    <string name="bank_add">Ajustar</string>
+    <string name="bank_trend">Evolução</string>
+    <string name="bank_days">%1$d dias</string>
+    <string name="bank_chart_empty">O gráfico vai ganhar forma nos próximos dias.</string>
+    <string name="bank_deadlines">Vencimentos</string>
+    <string name="bank_all_good">Nenhum vencimento à vista: tudo sob controle.</string>
+    <string name="bank_all_good_zero">Saldo zerado: você está em dia.</string>
+    <string name="bank_movements">Movimentações</string>
+    <string name="bank_no_movements">Nenhuma movimentação ainda. Registre o seu primeiro dia!</string>
+    <plurals name="days_to_fix_title">
+        <item quantity="one">%d dia fora do saldo</item>
+        <item quantity="many">%d dias fora do saldo</item>
+        <item quantity="other">%d dias fora do saldo</item>
+    </plurals>
+    <string name="days_to_fix_body">Os registros estão incompletos ou não batem, por isso o saldo ainda não conta esses dias. Abra um dia para corrigir ou mude o tipo se você não estava trabalhando.</string>
+    <string name="days_to_fix_inconsistent">Registros que não batem</string>
+    <string name="days_to_fix_more">Mostrar todos (%d)</string>
+    <string name="days_to_fix_less">Mostrar menos</string>
+    <string name="bank_set_title">Definir o saldo</string>
+    <string name="bank_set_sub">O saldo de agora, como consta na empresa</string>
+    <string name="bank_add_title">Novo ajuste</string>
+    <string name="bank_add_sub">Adicione ou tire tempo do banco de horas</string>
+    <string name="bank_add_note">Observação (ex.: hora extra aprovada)</string>
+    <string name="bank_delete_title">Excluir o ajuste?</string>
+    <string name="bank_delete_text">O ajuste de %1$s será excluído e o saldo será recalculado.</string>
+    <string name="bank_positive">Positivo</string>
+    <string name="bank_negative">Negativo</string>
+    <string name="movement_day">Dia presencial</string>
+    <string name="movement_manual">Ajuste manual</string>
+    <string name="movement_set">Saldo definido em %1$s</string>
+    <string name="movement_expiry">Saldo vencido no fim do período</string>
+    <string name="movement_negative_reset">Saldo negativo zerado no fim do mês</string>
+    <string name="movement_meta">%1$s · saldo %2$s</string>
+    <string name="rules_expiry">Vencimento %1$s do saldo positivo</string>
+    <string name="rules_expiry_never">O saldo positivo não vence</string>
+    <string name="rules_negative_monthly">o negativo deve ser reposto até o fim do mês</string>
+    <string name="rules_negative_free">o negativo pode passar para o mês seguinte</string>
+
+    <!-- Expiry periods -->
+    <string name="expiry_never">Nunca</string>
+    <string name="expiry_monthly">Mensal</string>
+    <string name="expiry_bimonthly">Bimestral</string>
+    <string name="expiry_quarterly">Trimestral</string>
+    <string name="expiry_four_monthly">Quadrimestral</string>
+    <string name="expiry_semiannual">Semestral</string>
+    <string name="expiry_annual">Anual</string>
+    <string name="expiry_never_short">Nunca</string>
+    <string name="expiry_monthly_short">Mês</string>
+    <string name="expiry_quarterly_short">Trim.</string>
+    <string name="expiry_semiannual_short">Sem.</string>
+    <string name="expiry_annual_short">Ano</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Configurações</string>
+    <string name="settings_profile">Perfil</string>
+    <string name="settings_name">Seu nome</string>
+    <string name="settings_name_label">Nome</string>
+    <string name="settings_name_empty">Não definido</string>
+    <string name="settings_work">Jornada de trabalho</string>
+    <string name="settings_daily">Horas diárias</string>
+    <string name="settings_daily_sub">O tempo de trabalho em um dia normal</string>
+    <string name="settings_minimum">Horas mínimas</string>
+    <string name="settings_minimum_sub">Você pode usar até %1$s por dia do banco de horas</string>
+    <string name="settings_workdays">Dias de trabalho</string>
+    <string name="settings_holidays">Feriados nacionais</string>
+    <string name="settings_holidays_sub">Os feriados nacionais não são dias de trabalho</string>
+    <string name="settings_holidays_sub_shifts">Aparecem no calendário: os turnos ficam como você planejou</string>
+    <string name="country_italy">Itália</string>
+    <string name="country_brazil">Brasil</string>
+    <string name="settings_optional_holidays">Carnaval e Corpus Christi</string>
+    <string name="settings_optional_holidays_sub">São pontos facultativos: ative se a sua empresa fecha nesses dias</string>
+    <string name="settings_break">Intervalo de almoço</string>
+    <string name="settings_min_break">Intervalo mínimo</string>
+    <string name="settings_min_break_sub">Um intervalo mais curto também conta com esta duração. Se você não registrar o intervalo, ele é descontado mesmo assim, exceto nos dias de até 6 horas.</string>
+    <string name="settings_bank">Banco de horas</string>
+    <string name="settings_balance">Saldo do banco de horas</string>
+    <string name="settings_balance_sub">Edite para igualar ao saldo da empresa</string>
+    <string name="settings_expiry">Vencimento do saldo positivo</string>
+    <string name="settings_expiry_sub">As horas a mais são zeradas no fim do período</string>
+    <string name="settings_expiry_dialog">De quanto em quanto tempo as horas positivas acumuladas são zeradas?</string>
+    <string name="settings_negative">Repor o saldo negativo</string>
+    <string name="settings_negative_sub">O mês não pode fechar com saldo negativo</string>
+    <string name="settings_negative_close">Se mesmo assim o mês fechar negativo, o saldo:</string>
+    <string name="settings_negative_reset">É zerado</string>
+    <string name="settings_negative_carry">Continua</string>
+    <string name="settings_lead">Antecedência extra dos avisos</string>
+    <string name="settings_lead_sub">Dias presenciais além dos estritamente necessários</string>
+    <string name="settings_smart">Home office</string>
+    <string name="settings_smart_days">Dias disponíveis</string>
+    <string name="settings_smart_days_sub">Quantos dias de home office o seu contrato prevê</string>
+    <string name="settings_smart_month">Por mês</string>
+    <string name="settings_smart_week">Por semana</string>
+    <string name="settings_notifications">Notificações</string>
+    <string name="settings_notif_denied">As notificações estão desativadas: não podemos avisar quando for hora de sair.</string>
+    <string name="settings_notif_grant">Ativar notificações</string>
+    <string name="settings_exit_reminder">Lembrete de saída</string>
+    <string name="settings_exit_reminder_sub">Uma notificação quando for hora de sair</string>
+    <string name="settings_exit_lead">Avisar</string>
+    <string name="settings_exit_lead_now">Na hora</string>
+    <string name="settings_exit_target">Horário de referência</string>
+    <string name="settings_exact_denied">Para receber os avisos no minuto exato e ver a barra da contagem regressiva avançar a cada minuto, permita que o Stacco use alarmes e lembretes.</string>
+    <string name="settings_exact_grant">Permitir</string>
+    <string name="settings_live">Contagem regressiva</string>
+    <string name="settings_live_sub">Notificação fixa, também na tela de bloqueio, com o tempo que falta para sair</string>
+    <string name="settings_bank_alerts">Avisos do banco de horas</string>
+    <string name="settings_bank_alerts_sub">Reposição do saldo negativo e horas a vencer</string>
+    <string name="settings_appearance">Aparência</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Escuro</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_sub">Você pode usar o Stacco em um idioma diferente do celular</string>
+    <string name="settings_dynamic">Cores dinâmicas</string>
+    <string name="settings_dynamic_sub">Usa as cores do seu papel de parede (Material You)</string>
+    <string name="settings_data">Dados</string>
+    <string name="settings_export">Exportar backup</string>
+    <string name="settings_export_sub">Salva todos os dados em um arquivo JSON</string>
+    <string name="settings_import">Importar backup</string>
+    <string name="settings_import_sub">Restaura os dados de um arquivo</string>
+    <string name="settings_import_action">Importar</string>
+    <string name="settings_reset_info">Isso apaga os registros, o banco de horas e as configurações e leva o Stacco de volta à primeira abertura. Não é possível desfazer.</string>
+    <string name="settings_reset">Segure para apagar tudo</string>
+    <string name="settings_reset_holding">Continue segurando…</string>
+    <string name="backup_export_ok">Backup salvo</string>
+    <string name="backup_import_ok">Backup restaurado</string>
+    <string name="backup_import_confirm">Os dados atuais serão substituídos pelos do backup. Quer continuar?</string>
+    <string name="backup_error">Algo deu errado com o arquivo</string>
+
+    <!-- Donate & about -->
+    <string name="donate_title">Apoie o Stacco</string>
+    <string name="donate_body">Se o Stacco ajuda você a sair na hora, me pague um café no Buy Me a Coffee ☕</string>
+    <string name="about_version">Versão %1$s</string>
+    <string name="about_tagline">Feito com calma, na Itália. Livre e de código aberto.</string>
+    <string name="about_github">Código-fonte no GitHub</string>
+    <string name="about_fonts">Fontes</string>
+    <string name="about_fonts_sub">Outfit e Manrope · SIL Open Font License</string>
+    <string name="about_privacy">Privacidade</string>
+    <string name="about_privacy_sub">Todos os dados ficam no seu celular. Sem conta e sem rastreamento: a única conexão é a verificação de atualizações no GitHub.</string>
+
+    <!-- Onboarding -->
+    <string name="ob_tagline">Seu tempo, finalmente claro.</string>
+    <string name="ob_welcome_body">Ponto, intervalo de almoço e banco de horas em um só lugar. Saiba sempre a que horas você pode sair.</string>
+    <string name="ob_start">Vamos começar</string>
+    <string name="ob_next">Avançar</string>
+    <string name="ob_skip">Agora não</string>
+    <string name="ob_enter">Entrar no Stacco</string>
+    <string name="ob_changeable">Você pode mudar tudo depois em Configurações.</string>
+    <string name="ob_name_title">Qual é o seu nome?</string>
+    <string name="ob_name_body">Assim podemos cumprimentar você. É opcional.</string>
+    <string name="ob_work_title">Sua jornada</string>
+    <string name="ob_work_body">Quantas horas você trabalha por dia e quantas no mínimo?</string>
+    <string name="ob_work_explainer">Com %1$s por dia e o mínimo de %2$s, você pode usar até %3$s por dia do banco de horas.</string>
+    <string name="ob_break_explainer">Um intervalo menor que %1$s conta como %1$s. Se você não registrar o intervalo, o Stacco desconta o mínimo, exceto nos dias de até 6 horas.</string>
+    <string name="ob_bank_title">Seu banco de horas</string>
+    <string name="ob_bank_body">Quanto você tem no banco de horas agora? E quais são as regras da sua empresa?</string>
+    <string name="ob_smart_title">Home office</string>
+    <string name="ob_smart_body">Quantos dias de home office você pode fazer? Nesses dias não é preciso bater ponto.</string>
+    <string name="ob_notif_title">Na hora certa</string>
+    <string name="ob_notif_body">Avisamos quando for hora de sair e antes que o banco de horas vença.</string>
+    <string name="ob_notif_explainer">Sem spam: só o horário de saída, uma contagem regressiva discreta e os avisos de vencimento do banco de horas.</string>
+    <string name="ob_enable_notifications">Ativar notificações</string>
+    <string name="ob_done_title">Tudo pronto!</string>
+    <string name="ob_done_title_name">Tudo pronto, %1$s!</string>
+    <string name="ob_done_body">Registre a entrada e o Stacco cuida do resto: horário de saída, intervalo e banco de horas.</string>
+
+    <!-- Notifications -->
+    <string name="channel_exit">Lembrete de saída</string>
+    <string name="channel_exit_desc">Avisa quando é hora de sair</string>
+    <string name="channel_live">Expediente em andamento</string>
+    <string name="channel_live_desc">Contagem regressiva até a saída</string>
+    <string name="channel_bank">Banco de horas</string>
+    <string name="channel_bank_desc">Vencimentos e reposições do banco de horas</string>
+    <string name="channel_updates">Atualizações</string>
+    <string name="channel_updates_desc">Novas versões do Stacco</string>
+    <string name="notif_update_title">Stacco %1$s disponível</string>
+    <string name="notif_update_text">Toque para ver as novidades ou baixe a atualização agora mesmo.</string>
+    <string name="notif_update_download">Baixar</string>
+    <string name="settings_updates">Avisos de atualização</string>
+    <string name="settings_updates_sub">Uma vez por dia, verifica no GitHub se há uma nova versão</string>
+    <string name="update_check">Verificar atualizações</string>
+    <string name="update_check_sub">Toque para verificar agora</string>
+    <string name="update_checking">Verificando…</string>
+    <string name="update_latest">Você já tem a versão mais recente</string>
+    <string name="update_failed">Não foi possível verificar: você está offline?</string>
+    <string name="update_available">Versão %1$s disponível</string>
+    <string name="update_available_sub">Toque para ver as novidades e baixar</string>
+    <string name="notif_exit_soon">Você sai em %1$d min</string>
+    <string name="notif_exit_now">É hora de sair! 🎉</string>
+    <string name="notif_exit_text">Saída prevista às %1$s · você trabalhou %2$s</string>
+    <string name="notif_action_exit">Registrar saída</string>
+    <string name="notif_day_done_title">Dia concluído 🎉</string>
+    <string name="notif_day_done_text">Você trabalhou %1$s · %2$s no banco de horas</string>
+    <string name="notif_negative_title">Banco de horas negativo: reponha %1$s até %2$s</string>
+    <string name="notif_expiry_title">%1$s do banco de horas vencem em %2$s</string>
+    <string name="live_exit_at">Você sai às %1$s</string>
+    <string name="live_text_working">No trabalho desde as %1$s · com %2$s de intervalo</string>
+    <string name="live_text_back">De volta do intervalo às %1$s</string>
+    <string name="live_break_title">Em intervalo</string>
+    <string name="live_break_text">Volte a partir das %1$s · saída às %2$s</string>
+    <string name="live_overtime_title">Já pode sair! 🎉</string>
+    <string name="live_overtime_text">Seu expediente terminou às %1$s</string>
+    <string name="live_chip_break">Pausa</string>
+    <string name="live_chip_go">Pode ir</string>
+
+    <!-- Widget, tile, shortcuts -->
+    <string name="widget_description">Horário de saída, banco de horas e ponto com um toque</string>
+    <string name="widget_bank">Banco de horas %1$s</string>
+    <!-- The example shown in the widget picker. -->
+    <string name="widget_preview_bank">Banco de horas +1h 10m</string>
+    <string name="widget_exit">Você sai às</string>
+    <string name="widget_break">Intervalo · volta às</string>
+    <string name="widget_today">Hoje</string>
+    <string name="widget_setup">Abra o Stacco para começar</string>
+    <string name="tile_label">Bater ponto</string>
+    <string name="shortcut_stamp_short">Bater ponto</string>
+    <string name="shortcut_stamp_long">Bater ponto agora</string>
+    <!-- 1.1: dial, shifts, business trips -->
+    <string name="hero_shift_left">Fim do turno em</string>
+    <string name="hero_return_from">Pode voltar às %1$s</string>
+    <string name="dial_now">agora</string>
+    <string name="dial_hint">Gire o anel para corrigir os minutos e depois toque no centro</string>
+    <string name="ready_shift">Turno %1$s</string>
+    <string name="ready_shift_in">Começa em %1$s</string>
+    <string name="ready_shift_running">Em andamento · termina em %1$s</string>
+    <string name="ready_shift_over">Turno encerrado: sem registros, vale como planejado</string>
+    <string name="calc_shift_end">Fim do turno</string>
+    <string name="calc_shift_sub">%1$s a partir das %2$s · %3$s de trabalho</string>
+    <string name="calc_shift_delta">Saldo se você sair no horário</string>
+    <string name="calc_shift_delta_sub">Entrada às %1$s</string>
+    <string name="travel_title">Hoje você está em viagem a trabalho</string>
+    <string name="travel_body">Sem ponto para bater: o dia conta como trabalhado e o banco de horas fica parado.</string>
+    <string name="live_text_shift">Turno %1$s · no trabalho desde as %2$s</string>
+    <string name="day_shift">Turno</string>
+    <string name="calendar_plan_title">Planeje seus turnos</string>
+    <string name="calendar_plan_hint">Escolha um turno e toque nos dias do mês para atribuí-lo.</string>
+    <string name="calendar_plan_active">Toque nos dias para atribuir o turno · toque de novo no turno para terminar.</string>
+    <string name="calendar_shifts_worked">Turnos trabalhados</string>
+    <string name="calendar_planned_hours">Horas previstas</string>
+    <string name="calendar_shift_line">Turno %1$s</string>
+    <string name="settings_mode">Como você trabalha</string>
+    <string name="mode_fixed">Horário fixo</string>
+    <string name="mode_shifts">Turnos</string>
+    <string name="mode_fixed_desc">As mesmas horas todos os dias, com intervalo de almoço, horas mínimas e banco de horas.</string>
+    <string name="mode_shifts_desc">Manhã, tarde, noite…: planeje seus turnos no calendário, mesmo quando passam da meia-noite.</string>
+    <string name="settings_shifts">Seus turnos</string>
+    <string name="settings_shifts_sub">Toque em um turno para editar. Os turnos da noite podem terminar no dia seguinte.</string>
+    <string name="settings_shift_reminder">Lembrete de início do turno</string>
+    <plurals name="settings_shift_reminder_sub">
+        <item quantity="one">Avisa %1$d minuto antes do início</item>
+        <item quantity="many">Avisa %1$d minutos antes do início</item>
+        <item quantity="other">Avisa %1$d minutos antes do início</item>
+    </plurals>
+    <string name="settings_lead_example">Exemplo: você tem %1$s para usar e pode sair no máximo %2$s mais cedo por dia, então precisa de %3$d dias presenciais. Com essa antecedência, o aviso chega quando restam %4$d.</string>
+    <string name="settings_lead_example_zero">Os avisos chegam quando restam só os dias presenciais estritamente necessários para repor ou usar as horas.</string>
+    <plurals name="settings_lead_example_simple">
+        <item quantity="one">Os avisos chegam %1$d dia presencial antes do mínimo necessário para repor ou usar as horas.</item>
+        <item quantity="many">Os avisos chegam %1$d dias presenciais antes do mínimo necessário para repor ou usar as horas.</item>
+        <item quantity="other">Os avisos chegam %1$d dias presenciais antes do mínimo necessário para repor ou usar as horas.</item>
+    </plurals>
+    <string name="shift_morning">Manhã</string>
+    <string name="shift_afternoon">Tarde</string>
+    <string name="shift_night">Noite</string>
+    <string name="shift_break_short">intervalo de %1$s</string>
+    <string name="shift_add">Adicionar turno</string>
+    <string name="shift_new">Novo turno</string>
+    <string name="shift_edit">Editar turno</string>
+    <string name="shift_name">Nome do turno</string>
+    <string name="shift_start">Início</string>
+    <string name="shift_end">Fim</string>
+    <string name="shift_duration">Duração: %1$s</string>
+    <string name="shift_duration_night">Duração: %1$s · termina no dia seguinte</string>
+    <string name="shift_break">Intervalo</string>
+    <string name="shift_break_sub">Minutos de intervalo previstos (0 se não houver)</string>
+    <string name="ob_mode_title">Como você trabalha?</string>
+    <string name="ob_mode_body">O Stacco se adapta a você: horário fixo com intervalo de almoço ou turnos.</string>
+    <string name="ob_shifts_title">Seus turnos</string>
+    <string name="ob_shifts_body">Estes são os turnos mais comuns: renomeie, mude os horários ou adicione outros.</string>
+    <string name="ob_shifts_explainer">Depois, no Calendário, escolha um turno e toque nos dias para planejar o mês. O Stacco avisa antes de cada turno e conta as horas extras.</string>
+    <!-- Setup (2.0): days, rules, vacation, on-call duty, permissions, summary -->
+    <string name="ob_restore">Tenho um backup: restaurar</string>
+    <string name="ob_days_title">Seus dias</string>
+    <string name="ob_days_body">Em quais dias da semana você trabalha? Os feriados já contam como dias livres.</string>
+    <string name="ob_rules_title">Intervalo e arredondamento</string>
+    <string name="ob_rules_body">As regras da sua empresa: o intervalo de almoço mínimo e como ela arredonda os horários do ponto.</string>
+    <string name="ob_rounding_title">Arredondamento</string>
+    <string name="ob_rounding_body">Se a sua empresa arredonda os horários do ponto, o Stacco conta as horas do mesmo jeito.</string>
+    <string name="ob_bank_skip">Começar do zero</string>
+    <string name="ob_vacation_title">Férias e ausências</string>
+    <string name="ob_vacation_body">Quantas horas de férias e ausências você tem por ano? O Stacco desconta conforme você usa.</string>
+    <string name="ob_vacation_explainer">Um dia de férias desconta as horas daquele dia; uma ausência, só as horas dela. Está começando no meio do ano? Informe quantas horas você ainda tem hoje, como no holerite.</string>
+    <string name="ob_vacation_skip">Não quero controlar</string>
+    <string name="ob_on_call_title">Sobreaviso</string>
+    <string name="ob_on_call_body">Você fica de sobreaviso, à noite ou no fim de semana? O Stacco cronometra os acionamentos e guarda as horas de compensação separadas do banco de horas.</string>
+    <string name="ob_on_call_no">Sem sobreaviso</string>
+    <string name="ob_on_call_no_desc">Nada a mais no app: ative quando quiser em Configurações.</string>
+    <string name="ob_on_call_yes">Fico de sobreaviso</string>
+    <string name="ob_on_call_yes_desc">Dias de sobreaviso, cronômetro dos acionamentos e horas de compensação.</string>
+    <string name="ob_on_call_explainer">Marque os dias de sobreaviso no Calendário: nesses dias, a tela Hoje tem o botão para cronometrar um acionamento.</string>
+    <string name="ob_perm_notifications">Notificações</string>
+    <string name="ob_perm_notifications_sub">Hora de sair, expediente em andamento, vencimentos do banco de horas</string>
+    <string name="ob_perm_exact">Alarmes e lembretes</string>
+    <string name="ob_perm_exact_sub">Opcional: o lembrete chega no minuto exato e a barra da notificação avança a cada minuto, mesmo com o celular bloqueado.</string>
+    <string name="ob_perm_allow">Permitir</string>
+    <string name="ob_summary_bank">Banco de horas: %1$s</string>
+    <string name="ob_summary_vacation">Férias disponíveis: %1$s</string>
+    <string name="ob_summary_on_call">Sobreaviso ativado</string>
+    <plurals name="ob_summary_shifts">
+        <item quantity="one">%d turno pronto</item>
+        <item quantity="many">%d turnos prontos</item>
+        <item quantity="other">%d turnos prontos</item>
+    </plurals>
+    <string name="a11y_step">Passo %1$d de %2$d</string>
+    <string name="a11y_permission_on">Ativado</string>
+    <string name="a11y_permission_off">Desativado</string>
+    <string name="notif_shift_title">Turno %1$s às %2$s</string>
+    <plurals name="notif_shift_starts">
+        <item quantity="one">Começa em %1$d minuto. Bom trabalho!</item>
+        <item quantity="many">Começa em %1$d minutos. Bom trabalho!</item>
+        <item quantity="other">Começa em %1$d minutos. Bom trabalho!</item>
+    </plurals>
+    <!-- Vacation hours -->
+    <string name="vacation_title">Férias e ausências %1$d</string>
+    <string name="vacation_setup">Controle suas horas de férias: cada dia de férias e cada hora de ausência são descontados delas.</string>
+    <string name="vacation_setup_action">Definir horas por ano</string>
+    <string name="vacation_available">Disponíveis hoje</string>
+    <string name="vacation_days_approx">cerca de %1$s dias</string>
+    <string name="vacation_used">Usadas</string>
+    <string name="vacation_planned">Planejadas</string>
+    <string name="vacation_after_planned">Restantes</string>
+    <string name="vacation_annual_short">%1$s por ano</string>
+    <string name="vacation_carried_short">%1$s do ano anterior</string>
+    <string name="vacation_adjust_short">%1$s de ajuste</string>
+    <string name="vacation_leave_note">incluindo %1$s de ausências</string>
+    <string name="vacation_set_available">Definir saldo</string>
+    <string name="vacation_annual">Horas por ano</string>
+    <string name="vacation_annual_title">Férias por ano</string>
+    <string name="vacation_annual_sub">Horas de férias que você acumula de 1º de janeiro a 31 de dezembro</string>
+    <string name="vacation_carry">Levar o saldo para o ano novo</string>
+    <string name="vacation_carry_sub">As horas não usadas até 31 de dezembro são somadas às do ano seguinte</string>
+    <string name="vacation_set_title">Férias disponíveis hoje</string>
+    <string name="vacation_set_sub">Como no holerite: daqui em diante, o Stacco cuida da conta</string>
+    <string name="settings_vacation_section">Férias e ausências</string>
+    <string name="settings_vacation">Férias anuais</string>
+    <string name="settings_vacation_sub">Os dias de férias e as horas de ausência são descontados delas</string>
+    <string name="away_vacation_left">Férias disponíveis: %1$s</string>
+    <plurals name="days_marked">
+        <item quantity="one">%2$d dia marcado como %1$s</item>
+        <item quantity="many">%2$d dias marcados como %1$s</item>
+        <item quantity="other">%2$d dias marcados como %1$s</item>
+    </plurals>
+    <plurals name="days_reset">
+        <item quantity="one">%d dia voltou ao automático</item>
+        <item quantity="many">%d dias voltaram ao automático</item>
+        <item quantity="other">%d dias voltaram ao automático</item>
+    </plurals>
+    <string name="days_marked_vacation_left">%1$s · restam %2$s de férias</string>
+
+    <!-- Selecting several days in the calendar -->
+    <string name="select_days">Selecionar vários dias</string>
+    <string name="select_hint">Toque nos dias ou segure e arraste</string>
+    <plurals name="select_count">
+        <item quantity="one">%d dia selecionado</item>
+        <item quantity="many">%d dias selecionados</item>
+        <item quantity="other">%d dias selecionados</item>
+    </plurals>
+    <string name="select_none">Nenhum dia selecionado</string>
+    <string name="select_vacation_preview">Férias disponíveis: %1$s → %2$s</string>
+    <string name="select_days_off">Fins de semana e feriados continuam livres</string>
+    <!-- Hours per weekday and rounding -->
+    <string name="settings_daily_by_day">Horas por dia da semana</string>
+    <string name="settings_daily_by_day_same">Iguais todos os dias</string>
+    <string name="week_hours_title">Horas por dia da semana</string>
+    <string name="week_hours_sub">Toque em um dia para dar horas diferentes a ele, como uma sexta mais curta. O banco de horas pode encurtar cada dia em %1$s.</string>
+    <string name="week_hours_total">Total da semana: %1$s</string>
+    <string name="action_restore">Redefinir</string>
+    <string name="settings_rounding">Arredondamento</string>
+    <string name="settings_rounding_sub">Ative se a sua empresa arredonda os horários do ponto, por exemplo de 15 em 15 minutos. Os registros ficam como estão: só mudam as horas contadas.</string>
+    <string name="rounding_off">Não</string>
+    <string name="rounding_minutes">%1$d min</string>
+    <string name="rounding_entry">Entrada</string>
+    <string name="rounding_exit">Saída</string>
+    <string name="rounding_down">Para baixo</string>
+    <string name="rounding_nearest">Mais próximo</string>
+    <string name="rounding_up">Para cima</string>
+    <string name="rounding_tolerance">Tolerância</string>
+    <string name="rounding_tolerance_sub">Minutos depois da hora (na entrada) ou antes dela (na saída) que ainda contam como a hora certa</string>
+    <string name="rounding_example">Exemplo: entrada às %1$s → conta %2$s · saída às %3$s → conta %4$s</string>
+    <string name="stamp_counted">considerada às %1$s</string>
+    <!-- Monthly CSV export -->
+    <string-array name="csv_headers">
+        <item>Data</item>
+        <item>Dia</item>
+        <item>Tipo</item>
+        <item>Turno</item>
+        <item>Entrada</item>
+        <item>Início do intervalo</item>
+        <item>Fim do intervalo</item>
+        <item>Saída</item>
+        <item>Ausência</item>
+        <item>Intervalo considerado</item>
+        <item>Trabalhado</item>
+        <item>Previsto</item>
+        <item>Saldo</item>
+        <item>Observações</item>
+    </string-array>
+    <string name="csv_counted_entry">Entrada considerada</string>
+    <string name="csv_counted_exit">Saída considerada</string>
+    <string name="csv_on_call">Sobreaviso</string>
+    <string name="csv_interventions">Acionamentos</string>
+    <string name="csv_credited">Crédito</string>
+    <string name="csv_recovery">Compensação</string>
+    <string name="csv_yes">Sim</string>
+    <string name="csv_on_call_days">Dias de sobreaviso</string>
+    <string name="csv_credited_hours">Horas de acionamento creditadas</string>
+    <string name="csv_recovery_hours">Compensação de acionamentos usada</string>
+    <string name="csv_recovery_on">Compensação de acionamentos em %1$s</string>
+    <string name="csv_date_pattern">dd/MM/yyyy</string>
+    <string name="csv_total">Total</string>
+    <string name="csv_office_days">Dias presenciais</string>
+    <string name="csv_smart_days">Dias de home office</string>
+    <string name="csv_travel_days">Dias de viagem a trabalho</string>
+    <string name="csv_vacation_days">Dias de férias</string>
+    <string name="csv_sick_days">Dias de atestado</string>
+    <string name="csv_leave_hours">Horas de ausência</string>
+    <string name="csv_bank_on">Banco de horas em %1$s</string>
+    <string name="export_month">CSV</string>
+    <string name="export_month_desc">Exportar o mês em CSV</string>
+    <string name="export_month_done">Mês exportado</string>
+    <!-- Schedule history -->
+    <string name="schedule_pending_title">Jornada alterada</string>
+    <string name="schedule_pending_sub">A partir de quando? Os dias anteriores continuam contados com a jornada antiga.</string>
+    <string name="schedule_from_today">A partir de hoje</string>
+    <string name="schedule_from_date">Escolher o dia</string>
+    <string name="schedule_pick_title">Quando começa a nova jornada?</string>
+    <string name="schedule_apply">Aplicar</string>
+    <string name="schedule_always">Desde sempre</string>
+    <string name="schedule_applied">Jornada atualizada</string>
+    <string name="schedule_history">Histórico da jornada</string>
+    <string name="schedule_history_since">Jornada atual desde %1$s</string>
+    <string name="schedule_history_sub">Cada dia é contado com a jornada em vigor naquele dia.</string>
+    <string name="schedule_period_until">Até %1$s</string>
+    <string name="schedule_period_current">Desde %1$s · atual</string>
+    <string name="schedule_history_clear">Usar a jornada atual em todas as datas</string>
+    <string name="schedule_history_clear_text">Os dias passados serão recalculados com a jornada atual e o histórico será apagado. Não é possível desfazer.</string>
+    <!-- On-call duty -->
+    <string name="settings_on_call_section">Sobreaviso</string>
+    <string name="settings_on_call">Sobreaviso</string>
+    <string name="settings_on_call_sub">Dias de sobreaviso, acionamentos e horas de compensação</string>
+    <string name="on_call_rule_credit">Cada acionamento é creditado em blocos de 15 minutos, arredondando para cima: 32 minutos viram 45.</string>
+    <string name="on_call_rule_recovery">As horas são usadas como compensação em blocos de 30 minutos, até um dia inteiro: o dia fecha zerado sem mexer no banco de horas nem nas férias.</string>
+    <string name="on_call_rule_expiry">Elas devem ser usadas até o fim do segundo mês seguinte: um acionamento de novembro vence em 31 de janeiro.</string>
+    <string name="on_call_rule_off">Se você desativar o sobreaviso, ele some do app, mas os dados ficam.</string>
+    <string name="day_on_call">Sobreaviso</string>
+    <string name="day_on_call_sub">Vale para qualquer tipo de dia, inclusive feriados e fins de semana</string>
+    <string name="intervention_add">Adicionar acionamento</string>
+    <string name="intervention_title">Acionamento</string>
+    <string name="intervention_start">Início</string>
+    <string name="intervention_end">Fim</string>
+    <string name="intervention_delete">Excluir</string>
+    <string name="intervention_delete_title">Excluir este acionamento?</string>
+    <string name="intervention_delete_text">%1$s · a compensação de acionamentos diminui %2$s.</string>
+    <string name="intervention_running_short">em andamento</string>
+    <string name="intervention_credit">%1$s → crédito de %2$s</string>
+    <string name="intervention_end_next_day">Termina no dia seguinte</string>
+    <string name="day_recovery">Compensação de acionamentos</string>
+    <string name="day_recovery_sub">Cobre as horas do dia sem mexer no banco de horas nem nas férias</string>
+    <string name="recovery_available_on">Disponível para este dia: %1$s</string>
+    <string name="recovery_whole_day">Dia inteiro · %1$s</string>
+    <string name="recovery_none">Nenhuma</string>
+    <string name="recovery_over">É mais do que você tem: a compensação de acionamentos vai ficar negativa.</string>
+    <string name="select_on_call">Sobreaviso</string>
+    <string name="select_on_call_off">Sem sobreaviso</string>
+    <plurals name="on_call_marked">
+        <item quantity="one">%d dia marcado como sobreaviso</item>
+        <item quantity="many">%d dias marcados como sobreaviso</item>
+        <item quantity="other">%d dias marcados como sobreaviso</item>
+    </plurals>
+    <plurals name="on_call_unmarked">
+        <item quantity="one">Sobreaviso removido de %d dia</item>
+        <item quantity="many">Sobreaviso removido de %d dias</item>
+        <item quantity="other">Sobreaviso removido de %d dias</item>
+    </plurals>
+    <string name="summary_on_call">Sobreaviso</string>
+    <plurals name="summary_on_call_days">
+        <item quantity="one">%d dia</item>
+        <item quantity="many">%d dias</item>
+        <item quantity="other">%d dias</item>
+    </plurals>
+    <string name="summary_on_call_credited">crédito de %1$s</string>
+    <string name="on_call_today">Você está de sobreaviso hoje</string>
+    <string name="on_call_last_night">Sobreaviso da noite passada</string>
+    <string name="intervention_start_now">Iniciar acionamento</string>
+    <string name="intervention_running">Acionamento em andamento</string>
+    <string name="intervention_stop">Encerrar</string>
+    <string name="intervention_since">Iniciado às %1$s · crédito em blocos de 15 minutos</string>
+    <string name="intervention_notif_text">Iniciado às %1$s · toque em Encerrar quando terminar</string>
+    <string name="intervention_chip">Acion.</string>
+    <string name="intervention_done_title">Acionamento encerrado</string>
+    <string name="intervention_done">Duração de %1$s → crédito de %2$s</string>
+    <string name="intervention_done_toast">Acionamento encerrado · %1$s → crédito de %2$s</string>
+    <string name="recovery_title">Compensação de acionamentos</string>
+    <string name="recovery_next_expiry">%1$s vencem em %2$s</string>
+    <string name="recovery_nothing_expiring">Nenhum vencimento à vista</string>
+    <string name="recovery_negative">Você usou mais horas do que acumulou</string>
+    <string name="recovery_alert_title">%1$s de compensação de acionamentos vencem em %2$s</string>
+    <plurals name="recovery_alert_days">
+        <item quantity="one">Resta %d dia presencial para usá-las como compensação.</item>
+        <item quantity="many">Restam %d dias presenciais para usá-las como compensação.</item>
+        <item quantity="other">Restam %d dias presenciais para usá-las como compensação.</item>
+    </plurals>
+    <string name="recovery_alert_last">Não restam dias presenciais antes do vencimento.</string>
+    <string name="recovery_bank_sub">Separada do banco de horas. As horas de cada mês devem ser usadas até o fim do segundo mês seguinte.</string>
+    <string name="recovery_lot">Acumuladas em %1$s</string>
+    <string name="recovery_lot_expiry">vencem em %1$s</string>
+    <string name="recovery_planned">Já planejado como compensação: %1$s</string>
+    <string name="recovery_expired">Perdido por não ter sido usado a tempo: %1$s</string>
+    <string name="recovery_empty">Nenhuma hora ainda: cada acionamento soma as suas aqui.</string>
+    <string name="recovery_recent">Últimos acionamentos</string>
+    <string name="channel_on_call">Acionamentos no sobreaviso</string>
+    <string name="channel_on_call_desc">O cronômetro de um acionamento em andamento, também na tela de bloqueio</string>
+
+    <!-- Buy me a coffee card on Today -->
+    <string name="support_title">Está gostando do Stacco?</string>
+    <string name="support_body">É gratuito, sem anúncios, e os seus dados ficam no celular. Se ele poupa o seu tempo, você pode me pagar um café.</string>
+    <string name="support_action">Pagar um café</string>
+    <string name="support_later">Mais tarde</string>
+    <string name="support_never">Não mostrar mais</string>
+    <!-- TalkBack -->
+    <string name="a11y_decrease">Diminuir: %1$s</string>
+    <string name="a11y_increase">Aumentar: %1$s</string>
+    <plurals name="a11y_minutes_less">
+        <item quantity="one">%d minuto a menos</item>
+        <item quantity="many">%d minutos a menos</item>
+        <item quantity="other">%d minutos a menos</item>
+    </plurals>
+    <plurals name="a11y_minutes_more">
+        <item quantity="one">%d minuto a mais</item>
+        <item quantity="many">%d minutos a mais</item>
+        <item quantity="other">%d minutos a mais</item>
+    </plurals>
+    <string name="a11y_day_on_call">de sobreaviso</string>
+    <string name="a11y_day_bank">banco de horas %1$s</string>
+    <string name="a11y_day_open">abrir o dia</string>
+    <string name="a11y_select_days">selecionar vários dias</string>
+    <string name="a11y_shift_color">Cor %1$d</string>
+    <string name="a11y_erase_everything">apagar tudo</string>
+    <string name="a11y_dial">Horário a registrar</string>
+    <string name="a11y_dial_adjust">girar o anel</string>
+    <plurals name="a11y_hours">
+        <item quantity="one">%d hora</item>
+        <item quantity="many">%d horas</item>
+        <item quantity="other">%d horas</item>
+    </plurals>
+    <plurals name="a11y_minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="many">%d minutos</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
+    <string name="a11y_and">%1$s e %2$s</string>
+    <string name="a11y_plus">mais %1$s</string>
+    <string name="a11y_minus">menos %1$s</string>
+</resources>

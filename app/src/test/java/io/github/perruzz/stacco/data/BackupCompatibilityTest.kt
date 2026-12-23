@@ -3,6 +3,7 @@ package io.github.perruzz.stacco.data
 import io.github.perruzz.stacco.domain.BankCalculator
 import io.github.perruzz.stacco.domain.DayFix
 import io.github.perruzz.stacco.domain.Engine
+import io.github.perruzz.stacco.domain.HolidayCountry
 import io.github.perruzz.stacco.domain.OnCall
 import io.github.perruzz.stacco.domain.OnCallMonth
 import io.github.perruzz.stacco.domain.RecoveryCalculator
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -45,7 +47,7 @@ class BackupCompatibilityTest {
         TimeZone.setDefault(previousZone)
     }
 
-    private val versions = listOf("1.0.0", "1.2.1", "1.3.1", "1.4.0", "1.5.1", "1.6.4")
+    private val versions = listOf("1.0.0", "1.2.1", "1.3.1", "1.4.0", "1.5.1", "1.6.4", "2.1.0")
 
     private fun text(version: String) = javaClass.getResource("/backups/stacco-$version.json")!!.readText()
     private fun backup(version: String): StaccoData = Backup.decode(text(version)).also { assertNotNull("backup $version", it) }!!
@@ -150,6 +152,32 @@ class BackupCompatibilityTest {
         assertEquals(d("2026-11-20"), OnCall.running(data, d("2026-11-21"))?.first)
         assertEquals(OnCallMonth(days = 2, interventions = 2, real = 260, credited = 270, used = 0), OnCall.month(data, YearMonth.of(2026, 10), rome))
         assertEquals(OnCallMonth(days = 3, interventions = 1, real = 75, credited = 75, used = 300), OnCall.month(data, YearMonth.of(2026, 11), rome))
+    }
+
+    @Test
+    fun `2_1 - Brazilian holidays, the optional days and the town's own`() {
+        val data = backup("2.1.0")
+        assertEquals(HolidayCountry.BRAZIL, data.work.holidayCountry)
+        assertTrue(data.work.nationalHolidays && data.work.optionalHolidays)
+        // +10, 0, -30, then 2h on Black Awareness Day (all extra) and +20 on 8 December, worked in Brazil.
+        assertEquals(120, BankCalculator.compute(data, d("2026-12-10")).balance)
+        // Christmas costs no vacation: four days out of five.
+        assertEquals(4 * 480, VacationCalculator.balance(data, d("2026-12-31")).used)
+        val calendar = WorkCalendar.from(data)
+        for (off in listOf("2027-01-25", "2027-02-08", "2027-02-09", "2027-05-27")) assertEquals(off, 0, calendar.required(d(off)))
+    }
+
+    @Test
+    fun `backups made before the choice of a country keep the Italian holidays`() {
+        for (version in versions - "2.1.0") {
+            val work = backup(version).work
+            assertEquals(version, HolidayCountry.ITALY, work.holidayCountry)
+            assertFalse(version, work.optionalHolidays)
+        }
+        // Turned off, they stay off: the switch keeps its old name in the file.
+        val off = text("1.6.4").replace(Regex("\"italianHolidays\":\\s*true"), "\"italianHolidays\": false")
+        assertFalse(Backup.decode(off)!!.work.nationalHolidays)
+        assertTrue(backup("1.6.4").work.nationalHolidays)
     }
 
     /** Every value of [old] is in [new], at the same place. */

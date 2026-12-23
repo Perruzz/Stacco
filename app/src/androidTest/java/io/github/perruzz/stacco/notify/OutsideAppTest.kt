@@ -69,7 +69,7 @@ class OutsideAppTest {
     /** Every day a working day of [daily] minutes, with no holidays in the way. */
     private fun data(today: DayRecord, daily: Int = 480, notifications: NotificationSettings = NotificationSettings(), onCall: Boolean = false) = StaccoData(
         onboardingDone = true,
-        work = WorkSettings(dailyMinutes = daily, minDailyMinutes = minOf(daily, 420), workDays = (1..7).toSet(), italianHolidays = false),
+        work = WorkSettings(dailyMinutes = daily, minDailyMinutes = minOf(daily, 420), workDays = (1..7).toSet(), nationalHolidays = false),
         notifications = notifications,
         onCall = OnCallSettings(enabled = onCall),
         days = mapOf(LocalDate.now().toString() to today),

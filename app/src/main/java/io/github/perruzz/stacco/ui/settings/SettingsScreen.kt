@@ -3,7 +3,9 @@ package io.github.perruzz.stacco.ui.settings
 import io.github.perruzz.stacco.ui.components.rememberSway
 import io.github.perruzz.stacco.ui.components.readableWidth
 import io.github.perruzz.stacco.ui.components.AdaptiveRow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.heading
 import android.Manifest
 import android.app.AlarmManager
@@ -50,6 +52,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,7 +67,6 @@ import androidx.compose.material.icons.rounded.AlarmOn
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.DarkMode
@@ -193,6 +195,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     }
 
     fun update(transform: (StaccoData) -> StaccoData) = viewModel.updateData(transform)
+    val changeWork = { change: (WorkSettings) -> WorkSettings -> update { it.copy(work = change(it.work)) } }
 
     val notificationsGranted = remember(refresh) { notificationsAllowed(context) }
     val exactAlarms = remember(refresh) { exactAlarmsAllowed(context) }
@@ -289,19 +292,22 @@ fun SettingsScreen(viewModel: MainViewModel) {
                     label = "work-mode",
                 ) { mode ->
                     if (mode == WorkMode.SHIFTS) {
-                        StaccoCard {
-                            SectionLabel(stringResource(R.string.settings_shifts))
-                            Text(
-                                stringResource(R.string.settings_shifts_sub),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
-                            )
-                            ShiftList(
-                                shifts = work.shifts,
-                                onEdit = { editingShift = it },
-                                onAdd = { addingShift = true },
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            StaccoCard {
+                                SectionLabel(stringResource(R.string.settings_shifts))
+                                Text(
+                                    stringResource(R.string.settings_shifts_sub),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                                )
+                                ShiftList(
+                                    shifts = work.shifts,
+                                    onEdit = { editingShift = it },
+                                    onAdd = { addingShift = true },
+                                )
+                            }
+                            StaccoCard { HolidaySection(work, onPatron = { editingPatron = true }, onChange = changeWork) }
                         }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -333,7 +339,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
                                 WeekdayToggles(
                                     selected = work.workDays,
                                     order = (0 until 7).map { first.plus(it.toLong()).value },
-                                    labels = { Fmt.weekdayNarrow(DayOfWeek.of(it)).take(2) },
+                                    labels = { Fmt.weekdayInitials(DayOfWeek.of(it)) },
                                     onToggle = { day ->
                                         viewModel.editSchedule { schedule ->
                                             // The last working day cannot be removed: a schedule needs at least one.
@@ -343,24 +349,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
                                     },
                                 )
                                 Spacer(Modifier.height(8.dp))
-                                SwitchRow(
-                                    icon = Icons.Rounded.Celebration,
-                                    title = stringResource(R.string.settings_holidays),
-                                    subtitle = stringResource(R.string.settings_holidays_sub),
-                                    checked = work.italianHolidays,
-                                    onCheckedChange = { on -> update { it.copy(work = it.work.copy(italianHolidays = on)) } },
-                                )
-                                SettingRow(
-                                    icon = Icons.Rounded.LocationCity,
-                                    title = stringResource(R.string.settings_patron),
-                                    subtitle = stringResource(R.string.settings_patron_sub),
-                                    value = if (work.patronDay > 0) {
-                                        Fmt.dayMonth(LocalDate.of(2024, work.patronDay / 100, work.patronDay % 100))
-                                    } else {
-                                        stringResource(R.string.settings_patron_none)
-                                    },
-                                    onClick = { editingPatron = true },
-                                )
+                                HolidaySection(work, onPatron = { editingPatron = true }, onChange = changeWork)
                             }
                             StaccoCard {
                                 SectionLabel(stringResource(R.string.settings_break))
@@ -419,12 +408,12 @@ fun SettingsScreen(viewModel: MainViewModel) {
                                     selected = data.bank.resetNegativeAtMonthEnd,
                                     onClick = { update { it.copy(bank = it.bank.copy(resetNegativeAtMonthEnd = true)) } },
                                     shape = SegmentedButtonDefaults.itemShape(0, 2),
-                                ) { Text(stringResource(R.string.settings_negative_reset)) }
+                                ) { SegmentLabel(stringResource(R.string.settings_negative_reset)) }
                                 SegmentedButton(
                                     selected = !data.bank.resetNegativeAtMonthEnd,
                                     onClick = { update { it.copy(bank = it.bank.copy(resetNegativeAtMonthEnd = false)) } },
                                     shape = SegmentedButtonDefaults.itemShape(1, 2),
-                                ) { Text(stringResource(R.string.settings_negative_carry)) }
+                                ) { SegmentLabel(stringResource(R.string.settings_negative_carry)) }
                             }
                         }
                     }
@@ -829,20 +818,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
             Text(stringResource(R.string.settings_expiry_dialog), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             ExpiryPeriod.entries.forEach { period ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .bouncyClickable(pressed = 0.98f) {
-                            update { it.copy(bank = it.bank.copy(positiveExpiry = period)) }
-                            choosingExpiry = false
-                        }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = data.bank.positiveExpiry == period, onClick = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(period.label), style = MaterialTheme.typography.bodyLarge)
+                RadioRow(stringResource(period.label), selected = data.bank.positiveExpiry == period) {
+                    update { it.copy(bank = it.bank.copy(positiveExpiry = period)) }
+                    choosingExpiry = false
                 }
             }
         }
@@ -963,34 +941,66 @@ private fun AppearanceCard(data: StaccoData, onDynamic: (Boolean) -> Unit, onLan
     }
 }
 
+/** The languages of Stacco, each by its own name, as in res/xml/locales_config.xml. */
+private val Languages = listOf("en" to "English", "it" to "Italiano", "pt-BR" to "Português (Brasil)")
+
 /** Per-app language (Android 13+): the phone can stay in English while Stacco speaks Italian. */
 @Composable
 private fun LanguageRow(onChanged: () -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
     val manager = remember { context.getSystemService(LocaleManager::class.java) } ?: return
-    var current by remember { mutableStateOf(manager.applicationLocales.toLanguageTags().substringBefore('-')) }
+    val system = "" to stringResource(R.string.theme_system)
+    var current by remember {
+        // Chosen in the system settings it may come with another region ("it-CH").
+        val language = manager.applicationLocales.toLanguageTags().substringBefore('-')
+        mutableStateOf(Languages.find { it.first.substringBefore('-') == language }?.first.orEmpty())
+    }
+    var choosing by remember { mutableStateOf(false) }
     Spacer(Modifier.height(4.dp))
     SettingRow(
         icon = Icons.Rounded.Language,
         title = stringResource(R.string.settings_language),
         subtitle = stringResource(R.string.settings_language_sub),
+        value = (Languages.find { it.first == current } ?: system).second,
+        onClick = { choosing = true },
     )
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        val options = listOf("" to stringResource(R.string.theme_system), "it" to "Italiano", "en" to "English")
-        options.forEachIndexed { index, (tag, label) ->
-            SegmentedButton(
-                selected = current == tag,
-                onClick = {
-                    current = tag
-                    manager.applicationLocales = if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
-                    // Notifications, widget and tile speak the new language too.
-                    onChanged()
-                },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                icon = {},
-            ) { Text(label, maxLines = 1) }
+    if (choosing) {
+        StaccoDialog(onDismiss = { choosing = false }) {
+            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.settings_language_sub), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            (listOf(system) + Languages).forEach { (tag, label) ->
+                RadioRow(label, selected = current == tag) {
+                    choosing = false
+                    if (current != tag) {
+                        current = tag
+                        manager.applicationLocales = LocaleList.forLanguageTags(tag)
+                        // Notifications, widget and tile speak the new language too.
+                        onChanged()
+                    }
+                }
+            }
         }
+    }
+}
+
+/** One of the choices listed in a dialog; TalkBack reads it as a radio button. */
+@Composable
+private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .bouncyClickable(pressed = 0.98f, role = Role.RadioButton, onClick = onClick)
+            .semantics { this.selected = selected }
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -1186,20 +1196,19 @@ private fun WorkModeCard(mode: WorkMode, onChange: (WorkMode) -> Unit) {
     StaccoCard {
         SectionLabel(stringResource(R.string.settings_mode))
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Side by side; with large fonts on a narrow phone one goes below ("Horário" otherwise).
+        AdaptiveRow {
             OptionCard(
                 title = stringResource(R.string.mode_fixed),
                 icon = Icons.Rounded.Schedule,
                 selected = mode == WorkMode.FIXED,
                 onClick = { onChange(WorkMode.FIXED) },
-                modifier = Modifier.weight(1f),
             )
             OptionCard(
                 title = stringResource(R.string.mode_shifts),
                 icon = Icons.Rounded.Bedtime,
                 selected = mode == WorkMode.SHIFTS,
                 onClick = { onChange(WorkMode.SHIFTS) },
-                modifier = Modifier.weight(1f),
             )
         }
         Spacer(Modifier.height(10.dp))

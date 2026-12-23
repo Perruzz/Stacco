@@ -116,6 +116,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -143,11 +144,13 @@ import io.github.perruzz.stacco.data.StaccoJson
 import io.github.perruzz.stacco.domain.DayType
 import io.github.perruzz.stacco.domain.Engine
 import io.github.perruzz.stacco.domain.ExpiryPeriod
+import io.github.perruzz.stacco.domain.HolidayCountry
 import io.github.perruzz.stacco.domain.ShiftTemplate
 import io.github.perruzz.stacco.domain.SmartPeriod
 import io.github.perruzz.stacco.domain.StaccoData
 import io.github.perruzz.stacco.domain.VacationCalculator
 import io.github.perruzz.stacco.domain.WorkMode
+import io.github.perruzz.stacco.domain.WorkSettings
 import io.github.perruzz.stacco.ui.MainViewModel
 import io.github.perruzz.stacco.ui.bank.VacationAnnualDialog
 import io.github.perruzz.stacco.ui.bank.VacationAvailableDialog
@@ -167,6 +170,7 @@ import io.github.perruzz.stacco.ui.components.bouncyClickable
 import io.github.perruzz.stacco.ui.components.sweepCenter
 import io.github.perruzz.stacco.ui.oncall.OnCallIcon
 import io.github.perruzz.stacco.ui.oncall.OnCallRules
+import io.github.perruzz.stacco.ui.settings.HolidaySection
 import io.github.perruzz.stacco.ui.settings.RoundingSection
 import io.github.perruzz.stacco.ui.settings.SettingRow
 import io.github.perruzz.stacco.ui.settings.ShiftEditorDialog
@@ -192,7 +196,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
-import java.time.LocalDate
 
 internal enum class Step { WELCOME, NAME, MODE, HOURS, DAYS, RULES, SHIFTS, BANK, VACATION, SMART, ON_CALL, NOTIFY, DONE }
 
@@ -280,7 +283,12 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
     var page by rememberSaveable { mutableIntStateOf(0) }
     // Saved with the page: after a rotation or a theme change the choices made so far are kept
     // (and the page index keeps pointing to the same step of the same flow).
-    var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(StaccoData()) }
+    val locales = LocalConfiguration.current.locales
+    var draft by rememberSaveable(stateSaver = DraftSaver) {
+        // The holidays start from the phone's country; the "days" page shows it and can change it.
+        val country = HolidayCountry.guess(List(locales.size()) { locales[it].country })
+        mutableStateOf(StaccoData(work = WorkSettings(holidayCountry = country)))
+    }
     var name by rememberSaveable { mutableStateOf("") }
     var balance by rememberSaveable { mutableIntStateOf(0) }
     var vacationLeft by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -440,7 +448,7 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                                 WeekdayToggles(
                                     selected = work.workDays,
                                     order = (0 until 7).map { first.plus(it.toLong()).value },
-                                    labels = { Fmt.weekdayNarrow(DayOfWeek.of(it)).take(2) },
+                                    labels = { Fmt.weekdayInitials(DayOfWeek.of(it)) },
                                     onToggle = { day ->
                                         // The last working day cannot be removed: a schedule needs at least one.
                                         val days = draft.work.workDays.toMutableSet().apply { if (!add(day) && size > 1) remove(day) }
@@ -454,20 +462,7 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                                     subtitle = weekHoursSummary(work),
                                     onClick = { picker = Picker.WEEK },
                                 )
-                                SwitchRow(
-                                    icon = Icons.Rounded.Celebration,
-                                    title = stringResource(R.string.settings_holidays),
-                                    subtitle = stringResource(R.string.settings_holidays_sub),
-                                    checked = work.italianHolidays,
-                                    onCheckedChange = { on -> draft = draft.copy(work = draft.work.copy(italianHolidays = on)) },
-                                )
-                                SettingRow(
-                                    icon = Icons.Rounded.LocationCity,
-                                    title = stringResource(R.string.settings_patron),
-                                    subtitle = stringResource(R.string.settings_patron_sub),
-                                    value = patronLabel(work.patronDay),
-                                    onClick = { picker = Picker.PATRON },
-                                )
+                                HolidaySection(work, onPatron = { picker = Picker.PATRON }) { change -> draft = draft.copy(work = change(draft.work)) }
                             }
                         }
                         Step.RULES -> {
@@ -842,10 +837,6 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
         )
     }
 }
-
-@Composable
-private fun patronLabel(patronDay: Int): String =
-    if (patronDay > 0) Fmt.dayMonth(LocalDate.of(2024, patronDay / 100, patronDay % 100)) else stringResource(R.string.settings_patron_none)
 
 @Composable
 private fun OnboardingShiftEditor(

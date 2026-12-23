@@ -84,7 +84,7 @@ Per chi non ha un orario fisso (infermieri, OSS, operai, vigilanza…): al primo
 - **Promemoria di inizio turno** 30 minuti prima, con il nome del turno e l'orario.
 
 ### 📅 Calendario
-- Mese sfogliabile con celle animate: **in sede, smart working, trasferta, ferie, malattia, festività** (feste nazionali italiane incluse, Pasquetta e 4 ottobre compresi, più il **Santo Patrono** della tua città se lo imposti).
+- Mese sfogliabile con celle animate: **in sede, smart working, trasferta, ferie, malattia, festività** (feste nazionali **italiane**, Pasquetta e 4 ottobre compresi, o **brasiliane**, più il **Santo Patrono** della tua città se lo imposti).
 - **Trasferta**: come lo smart working, non serve timbrare; la giornata vale come lavorata e la banca ore resta ferma.
 - Ogni giorno in sede mostra il **saldo della giornata** (+12m, −20m…).
 - Tocca un giorno per vedere/modificare **le timbrature**, aggiungere un **permesso/ROL** o una nota.
@@ -126,7 +126,7 @@ Per chi è reperibile (IT, impianti, sanità…). È un modulo **spento di defau
 ### 🎨 Esperienza
 - Splash animato (l'anello si disegna, la lancetta gira, spunta la foglia), onboarding guidato, aurora verde che "respira" sullo sfondo, forme che si trasformano, numeri che scorrono come un contachilometri, molle e rimbalzi ovunque.
 - **Tema chiaro, scuro o di sistema**, con passaggio animato a cerchio che parte dal pulsante. Colori dinamici Material You opzionali.
-- **Italiano e inglese**.
+- **Italiano, inglese e portoghese brasiliano**: da Android 13 la lingua si può scegliere anche in *Impostazioni → Aspetto*, diversa da quella del telefono.
 
 ## 🏢 Adatta alle regole della *tua* azienda
 
@@ -141,7 +141,7 @@ Ogni azienda ha le sue regole: in Stacco sono tutte impostabili.
 | Orario per giorno | Ven 4h | Giorni con ore diverse (settimana corta, part-time verticale) |
 | Ore minime | 7h | Massimo utilizzo giornaliero della banca ore (8h − 7h = 1h) |
 | Giorni lavorativi | Lun–Ven | Calendario, giorni in sede rimanenti |
-| Festività italiane | Sì | Le feste nazionali non sono lavorative |
+| Festività nazionali | Italia | Non sono giorni lavorativi. Con *Brasile* puoi aggiungere Carnevale e Corpus Domini, che lì dipendono dall'azienda |
 | Santo patrono | 7 dicembre | La festa del patrono della città in cui lavori, ogni anno |
 | Pausa minima | 30m | Una pausa 12:00 → 12:20 conta comunque 30m; se non la timbri si applica solo nelle giornate oltre le 6 ore |
 | Arrotondamenti | 15 min | Entrata per eccesso, uscita per difetto, tolleranza in minuti |
@@ -258,11 +258,11 @@ Stacco è gratuita e open source. Se ti fa uscire in orario, puoi offrirmi un ca
 - Hour bank with chart, movements, manual adjustments and configurable rules (positive balance expiry per month/quarter/…; negative balance to recover by month end).
 - Yearly vacation hours: vacation days and hours of leave are taken from them (taken, planned, left, carry-over). Leave shortens the day: time worked beyond what is left goes to the hour bank.
 - Smart alerts whose timing adapts to how many hours you need to use or recover; exit reminders; Android 16 Live Update countdown, also on the lock screen; home screen widget; Quick Settings tile.
-- Forgotten exit stamps are pointed out (with a suggested time), Italian holidays plus your town's patron saint's day, and in the GitHub version a daily check for new versions (its only network access; the Google Play version has none).
+- Forgotten exit stamps are pointed out (with a suggested time), Italian or Brazilian public holidays (with Carnival and Corpus Christi, if your company closes) plus your town's own, and in the GitHub version a daily check for new versions (its only network access; the Google Play version has none).
 - Different hours per weekday (short Fridays, part-time), company rounding of badge times with tolerance, and a monthly CSV export.
 - Contract changes take effect from a date you choose: every day is counted with the rules in force on that day, so past months stay as they were.
 - Optional **on-call duty**: on-call days on the calendar, a 24/7 intervention timer (also on the lock screen), interventions credited by the quarter hour rounded up, and a separate recovery account that evens out a working day without touching the hour bank, to be used by the end of the second month after.
-- Light/dark/system theme with a circular reveal, Material You colors, Italian and English.
+- Light/dark/system theme with a circular reveal, Material You colors, in Italian, English and Brazilian Portuguese.
 - No account, no tracking: everything stays on your device.
 
 Download the latest APK from the [Releases](https://github.com/Perruzz/Stacco/releases/latest) page.

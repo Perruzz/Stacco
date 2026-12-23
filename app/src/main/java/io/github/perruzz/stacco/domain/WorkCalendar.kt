@@ -7,63 +7,6 @@ import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.max
 
-enum class Holiday {
-    NEW_YEAR, EPIPHANY, EASTER, EASTER_MONDAY, LIBERATION, LABOUR, REPUBLIC,
-    ASSUMPTION, ST_FRANCIS, ALL_SAINTS, IMMACULATE, CHRISTMAS, ST_STEPHEN,
-
-    /** The local patron saint's day, when the user set one. */
-    PATRON,
-}
-
-/** Italian national public holidays (including Easter Monday and, since 2026, 4 October). */
-object ItalianHolidays {
-
-    fun holiday(date: LocalDate): Holiday? {
-        val m = date.monthValue
-        val d = date.dayOfMonth
-        val fixed = when {
-            m == 1 && d == 1 -> Holiday.NEW_YEAR
-            m == 1 && d == 6 -> Holiday.EPIPHANY
-            m == 4 && d == 25 -> Holiday.LIBERATION
-            m == 5 && d == 1 -> Holiday.LABOUR
-            m == 6 && d == 2 -> Holiday.REPUBLIC
-            m == 8 && d == 15 -> Holiday.ASSUMPTION
-            m == 10 && d == 4 && date.year >= 2026 -> Holiday.ST_FRANCIS
-            m == 11 && d == 1 -> Holiday.ALL_SAINTS
-            m == 12 && d == 8 -> Holiday.IMMACULATE
-            m == 12 && d == 25 -> Holiday.CHRISTMAS
-            m == 12 && d == 26 -> Holiday.ST_STEPHEN
-            else -> null
-        }
-        if (fixed != null) return fixed
-        val easter = easterSunday(date.year)
-        return when (date) {
-            easter -> Holiday.EASTER
-            easter.plusDays(1) -> Holiday.EASTER_MONDAY
-            else -> null
-        }
-    }
-
-    /** Anonymous Gregorian algorithm (Meeus/Jones/Butcher). */
-    fun easterSunday(year: Int): LocalDate {
-        val a = year % 19
-        val b = year / 100
-        val c = year % 100
-        val d = b / 4
-        val e = b % 4
-        val f = (b + 8) / 25
-        val g = (b - f + 1) / 3
-        val h = (19 * a + b - d - g + 15) % 30
-        val i = c / 4
-        val k = c % 4
-        val l = (32 + 2 * e + 2 * i - h - k) % 7
-        val m = (a + 11 * h + 22 * l) / 451
-        val month = (h + l - 7 * m + 114) / 31
-        val day = ((h + l - 7 * m + 114) % 31) + 1
-        return LocalDate.of(year, month, day)
-    }
-}
-
 /** Calendar periods used by the hour bank rules. */
 object Periods {
 
@@ -125,8 +68,13 @@ class WorkCalendar(
     fun record(date: LocalDate): DayRecord? = days[date]
 
     fun holiday(date: LocalDate): Holiday? {
-        if (work.italianHolidays) ItalianHolidays.holiday(date)?.let { return it }
+        if (work.nationalHolidays) nationalHoliday(date)?.let { return it }
         return if (work.patronDay != 0 && date.monthValue * 100 + date.dayOfMonth == work.patronDay) Holiday.PATRON else null
+    }
+
+    private fun nationalHoliday(date: LocalDate): Holiday? = when (work.holidayCountry) {
+        HolidayCountry.ITALY -> ItalianHolidays.holiday(date)
+        HolidayCountry.BRAZIL -> BrazilianHolidays.holiday(date, work.optionalHolidays)
     }
 
     /** Planned shift of the day (shift mode only). */

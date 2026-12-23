@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play build: no update check on GitHub, no connection at all. -->
+<resources>
+    <string name="about_privacy_sub">Todos os dados ficam no seu celular. Sem conta, sem rastreamento e sem nenhuma conexão com a internet.</string>
+</resources>

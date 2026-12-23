@@ -90,5 +90,14 @@ val Holiday.label: Int
         Holiday.IMMACULATE -> R.string.holiday_immaculate
         Holiday.CHRISTMAS -> R.string.holiday_christmas
         Holiday.ST_STEPHEN -> R.string.holiday_st_stephen
+        Holiday.CARNIVAL -> R.string.holiday_carnival
+        Holiday.GOOD_FRIDAY -> R.string.holiday_good_friday
+        Holiday.TIRADENTES -> R.string.holiday_tiradentes
+        Holiday.CORPUS_CHRISTI -> R.string.holiday_corpus_christi
+        Holiday.INDEPENDENCE -> R.string.holiday_independence
+        Holiday.APARECIDA -> R.string.holiday_aparecida
+        Holiday.ALL_SOULS -> R.string.holiday_all_souls
+        Holiday.PROCLAMATION -> R.string.holiday_proclamation
+        Holiday.BLACK_AWARENESS -> R.string.holiday_black_awareness
         Holiday.PATRON -> R.string.holiday_patron
     }

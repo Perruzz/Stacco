@@ -1,7 +1,8 @@
 package io.github.perruzz.stacco.ui.settings
 
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.role
@@ -36,11 +37,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -251,12 +250,19 @@ fun StepperRow(
 }
 
 /** Mon..Sun toggles. Values are ISO days of week (1 = Monday). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeekdayToggles(selected: Set<Int>, order: List<Int>, labels: (Int) -> String, onToggle: (Int) -> Unit) {
+fun WeekdayToggles(selected: Set<Int>, order: List<Int>, labels: (Int) -> String, onToggle: (Int) -> Unit) = BoxWithConstraints {
+    val gap = 6.dp
+    val circle = minOf(52.dp, (maxWidth - gap * (order.size - 1)) / order.size)
+    val style = MaterialTheme.typography.labelLarge
+    // The widest label must fit in its circle: with large fonts on a narrow phone "Dom" would not.
+    // All seven get the same size, or "Ter" would look bigger than "Dom".
+    val measurer = rememberTextMeasurer()
+    val widest = order.maxOf { measurer.measure(labels(it), style).size.width }
+    val shrink = with(LocalDensity.current) { ((circle - 4.dp).toPx() / widest).coerceAtMost(1f) }
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         val locale = LocalConfiguration.current.locales[0]
         order.forEach { day ->
@@ -267,9 +273,7 @@ fun WeekdayToggles(selected: Set<Int>, order: List<Int>, labels: (Int) -> String
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
-                        .widthIn(max = 52.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
+                        .size(circle)
                         .clip(CircleShape)
                         .background(bg)
                         .bouncyClickable(pressed = 0.85f, role = Role.Checkbox) { onToggle(day) }
@@ -280,7 +284,7 @@ fun WeekdayToggles(selected: Set<Int>, order: List<Int>, labels: (Int) -> String
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(labels(day), style = MaterialTheme.typography.labelLarge, color = fg)
+                    Text(labels(day), style = style, fontSize = style.fontSize * shrink, color = fg, maxLines = 1, softWrap = false)
                 }
             }
         }

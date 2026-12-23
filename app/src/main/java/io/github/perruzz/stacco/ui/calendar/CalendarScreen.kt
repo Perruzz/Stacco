@@ -658,7 +658,7 @@ internal fun cellDescription(
     onCallOn: Boolean,
     calendar: WorkCalendar,
 ): String = buildList {
-    add(if (date.year == today.year) Fmt.longDate(date) else "${Fmt.longDate(date)} ${date.year}")
+    add(if (date.year == today.year) Fmt.longDate(date) else Fmt.longDateYear(date))
     add(if (shift != null && type == DayType.OFFICE) shift.name else resources.getString(type.label))
     holiday?.let { add(resources.getString(it.label)) }
     delta?.let { add(resources.getString(R.string.a11y_day_bank, spokenDuration(resources, it, signed = true))) }

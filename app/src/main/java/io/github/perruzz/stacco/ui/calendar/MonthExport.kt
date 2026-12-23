@@ -4,8 +4,8 @@ import android.content.Context
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.export.CsvLabels
 import io.github.perruzz.stacco.ui.today.label
+import io.github.perruzz.stacco.ui.util.Fmt
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 
 /** The export's words in the app language (the activity context already speaks it). */
 fun csvLabels(context: Context): CsvLabels {
@@ -24,7 +24,7 @@ fun csvLabels(context: Context): CsvLabels {
         type = { res.getString(it.label) },
         holiday = { res.getString(it.label) },
         date = { dates.format(it) },
-        weekday = { it.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar { c -> c.titlecase(locale) } },
+        weekday = { Fmt.weekdayNarrow(it.dayOfWeek, locale) },
         total = res.getString(R.string.csv_total),
         officeDays = res.getString(R.string.csv_office_days),
         smartDays = res.getString(R.string.csv_smart_days),

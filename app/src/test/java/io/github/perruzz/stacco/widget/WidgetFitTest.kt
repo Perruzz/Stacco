@@ -76,5 +76,9 @@ class WidgetFitTest {
         // Italian at 150% in a widget 132dp wide: "Inizio pausa", whole.
         val italian = widgetFit(132.dp, 160.dp, 1.5f, "15:20", "Vado in pausa", "Inizio pausa")
         assertTrue("Inizio pausa".length * 0.52f * italian.buttonSp * 1.5f + 32f <= 132f - 2 * italian.padding.value + 0.5f)
+        // Portuguese in the same widget: "Intervalo", whole, instead of a cut "Iniciar intervalo".
+        val portuguese = widgetFit(132.dp, 160.dp, 1.5f, "15:20", "Iniciar intervalo", "Intervalo")
+        assertFalse(portuguese.longButton)
+        assertTrue("Intervalo".length * 0.52f * portuguese.buttonSp * 1.5f + 32f <= 132f - 2 * portuguese.padding.value + 0.5f)
     }
 }

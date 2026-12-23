@@ -1,5 +1,6 @@
 package io.github.perruzz.stacco.domain
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.DayOfWeek
 import kotlin.math.max
@@ -83,8 +84,16 @@ data class WorkSettings(
     val minBreakMinutes: Int = 30,
     /** ISO-8601 days of week (1 = Monday … 7 = Sunday). */
     val workDays: Set<Int> = setOf(1, 2, 3, 4, 5),
-    /** Treat Italian national holidays as non-working days (fixed schedule only). */
-    val italianHolidays: Boolean = true,
+    /**
+     * Treat national holidays as non-working days (fixed schedule only). The data file and the
+     * backups keep the name they had when the only ones were the Italian holidays.
+     */
+    @SerialName("italianHolidays")
+    val nationalHolidays: Boolean = true,
+    /** Whose national holidays. */
+    val holidayCountry: HolidayCountry = HolidayCountry.ITALY,
+    /** Brazil: Carnival and Corpus Christi are days off too (by law it is up to the company). */
+    val optionalHolidays: Boolean = false,
     /** Patron saint's day of the office's town, as month * 100 + day (e.g. 1207); 0 if none. */
     val patronDay: Int = 0,
     /** Shift templates (shift mode). */

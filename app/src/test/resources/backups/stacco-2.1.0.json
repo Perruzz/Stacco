@@ -1,0 +1,173 @@
+{
+    "schemaVersion": 2,
+    "onboardingDone": true,
+    "profile": {
+        "name": "Rafaela"
+    },
+    "work": {
+        "mode": "FIXED",
+        "dailyMinutes": 480,
+        "minDailyMinutes": 420,
+        "minBreakMinutes": 60,
+        "workDays": [
+            1,
+            2,
+            3,
+            4,
+            5
+        ],
+        "italianHolidays": true,
+        "holidayCountry": "BRAZIL",
+        "optionalHolidays": true,
+        "patronDay": 125,
+        "shifts": [],
+        "dailyByDay": {},
+        "rounding": {
+            "stepMinutes": 0,
+            "entry": "UP",
+            "exit": "DOWN",
+            "toleranceMinutes": 0
+        }
+    },
+    "bank": {
+        "positiveExpiry": "QUARTERLY",
+        "negativeMustBeRecovered": true,
+        "resetNegativeAtMonthEnd": true,
+        "alertLeadDays": 3
+    },
+    "smart": {
+        "allowance": 10,
+        "period": "MONTH"
+    },
+    "notifications": {
+        "exitReminder": true,
+        "exitReminderLeadMinutes": 5,
+        "exitTarget": "STANDARD",
+        "liveNotification": true,
+        "bankAlerts": true,
+        "shiftStartReminder": true,
+        "shiftStartLeadMinutes": 30,
+        "updateCheck": true
+    },
+    "appearance": {
+        "theme": "SYSTEM",
+        "dynamicColor": false
+    },
+    "days": {
+        "2026-11-16": {
+            "entry": 480,
+            "breakOut": 720,
+            "breakIn": 780,
+            "exit": 1030,
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-11-17": {
+            "type": "SMART",
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-11-18": {
+            "entry": 480,
+            "breakOut": 720,
+            "breakIn": 760,
+            "exit": 1020,
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-11-19": {
+            "entry": 480,
+            "breakOut": 720,
+            "breakIn": 780,
+            "exit": 990,
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-11-20": {
+            "entry": 540,
+            "exit": 660,
+            "leaveMinutes": 0,
+            "note": "Inventário",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-12-08": {
+            "entry": 480,
+            "breakOut": 720,
+            "breakIn": 780,
+            "exit": 1040,
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-12-21": {
+            "type": "VACATION",
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-12-22": {
+            "type": "VACATION",
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-12-23": {
+            "type": "VACATION",
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-12-24": {
+            "type": "VACATION",
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        },
+        "2026-12-25": {
+            "type": "VACATION",
+            "leaveMinutes": 0,
+            "note": "",
+            "onCall": false,
+            "interventions": [],
+            "recoveryMinutes": 0
+        }
+    },
+    "adjustments": [],
+    "alerts": {},
+    "vacation": {
+        "annualMinutes": 14400,
+        "carryOver": true,
+        "adjustments": {}
+    },
+    "scheduleHistory": [],
+    "onCall": {
+        "enabled": false
+    },
+    "support": {
+        "dismissed": false
+    }
+}

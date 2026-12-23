@@ -20,10 +20,13 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -35,10 +38,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.perruzz.stacco.R
+import io.github.perruzz.stacco.domain.HolidayCountry
 import io.github.perruzz.stacco.domain.WorkMode
 import io.github.perruzz.stacco.ui.onboarding.OnboardingFlow
 import io.github.perruzz.stacco.ui.onboarding.SetupAnswers
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,8 +57,8 @@ import java.util.Locale
 
 /**
  * The first setup: every question in its place for fixed hours and for shifts, what TalkBack
- * hears, and every page whole on a 360dp phone with the fonts at 150%, in Italian and English,
- * light and dark.
+ * hears, and every page whole on a 360dp phone with the fonts at 150%, in Italian, English and
+ * Brazilian Portuguese, light and dark.
  */
 @RunWith(AndroidJUnit4::class)
 class OnboardingTest {
@@ -66,12 +71,18 @@ class OnboardingTest {
     private lateinit var res: Resources
     private lateinit var locale: Locale
     private var width: Dp = 0.dp
+    private val deviceLocale = Locale.getDefault()
+
+    @After
+    fun restoreLocale() = Locale.setDefault(deviceLocale)
 
     /** The setup in [language], [width] wide, with the fonts at [fontScale]. */
     private fun show(language: String = "it", width: Dp = 411.dp, fontScale: Float = 1f, dark: Boolean = false) {
         val activity = rule.activity
         val wanted = Locale.forLanguageTag(language)
         locale = wanted
+        // Dates and weekdays follow the default locale, as in the app.
+        Locale.setDefault(wanted)
         // Not setLocale(locale): inside apply that would be the configuration's own locale field.
         val config = Configuration(activity.resources.configuration).apply { setLocale(wanted) }
         val localized = activity.createConfigurationContext(config)
@@ -98,6 +109,8 @@ class OnboardingTest {
     private fun text(id: Int) = res.getString(id)
 
     private fun button(label: String) = rule.onNode(hasText(label) and hasClickAction())
+
+    private fun switch(title: Int) = rule.onNode(hasText(text(title)) and isToggleable())
 
     /** A control inside the page, which may have to be scrolled to first. */
     private fun tapInPage(label: String) {
@@ -261,6 +274,43 @@ class OnboardingTest {
     }
 
     @Test
+    fun aBrazilianPhoneStartsFromTheHolidaysOfBrazil() {
+        show(language = "pt-BR")
+        // Welcome, name, mode, hours.
+        repeat(4) { forward() }
+        assertPage(R.string.ob_days_title)
+        button(text(R.string.country_brazil)).performScrollTo().assertIsSelected()
+        button(text(R.string.country_italy)).assertIsNotSelected()
+        // Carnival and Corpus Christi are up to the company: off until chosen.
+        switch(R.string.settings_optional_holidays).performScrollTo().assertIsOff().performClick().assertIsOn()
+        // Days, rules, bank, vacation, remote work, on call, notifications, done.
+        repeat(8) { forward() }
+        val work = finished!!.data.work
+        assertEquals(HolidayCountry.BRAZIL, work.holidayCountry)
+        assertTrue(work.nationalHolidays && work.optionalHolidays)
+    }
+
+    @Test
+    fun theCountryOfTheHolidaysCanBeChanged() {
+        show(language = "it")
+        repeat(4) { forward() }
+        button(text(R.string.country_italy)).performScrollTo().assertIsSelected()
+        switch(R.string.settings_optional_holidays).assertDoesNotExist()
+        tapInPage(text(R.string.country_brazil))
+        switch(R.string.settings_optional_holidays).assertExists()
+        // Without national holidays there is no country to choose.
+        switch(R.string.settings_holidays).performScrollTo().performClick()
+        rule.waitForIdle()
+        button(text(R.string.country_brazil)).assertDoesNotExist()
+        switch(R.string.settings_holidays).performClick()
+        rule.waitForIdle()
+        button(text(R.string.country_brazil)).assertIsSelected()
+        repeat(8) { forward() }
+        assertEquals(HolidayCountry.BRAZIL, finished!!.data.work.holidayCountry)
+        assertFalse(finished!!.data.work.optionalHolidays)
+    }
+
+    @Test
     fun talkBackHearsThePermissionsAndWhetherTheyAreOn() {
         show()
         // Welcome, name, mode, hours, days, rules, bank, vacation, remote work, on call.
@@ -293,6 +343,18 @@ class OnboardingTest {
     @Test
     fun shiftsFitANarrowPhoneWithLargeFontsInEnglish() {
         show(language = "en", width = 360.dp, fontScale = 1.5f)
+        walkAndCheck(shifts = true)
+    }
+
+    @Test
+    fun fixedHoursFitANarrowPhoneWithLargeFontsInPortuguese() {
+        show(language = "pt-BR", width = 360.dp, fontScale = 1.5f)
+        walkAndCheck(shifts = false)
+    }
+
+    @Test
+    fun shiftsFitANarrowPhoneWithLargeFontsInPortugueseDark() {
+        show(language = "pt-BR", width = 360.dp, fontScale = 1.5f, dark = true)
         walkAndCheck(shifts = true)
     }
 }
