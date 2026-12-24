@@ -1,0 +1,5 @@
+# Intermediate captures, frames and renders
+work/
+# The pictures go to Play Console and the videos to YouTube, not into git: tools/ makes them again
+play-listing/**/*.png
+play-listing/**/*.mp4

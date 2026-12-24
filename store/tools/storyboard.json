@@ -1,0 +1,24 @@
+{
+  "it": [
+    {"key": "intro", "clip": "morning", "in": 1.20, "dur": 2.7, "hour": [6.7, 8.5]},
+    {"key": "stamp", "clip": "morning", "in": 3.90, "dur": 5.3, "hour": [8.68, 9.1], "cont": true},
+    {"key": "countdown", "clip": "countdown", "in": 0.55, "dur": 4.3, "hour": [15.45, 15.65]},
+    {"key": "outside", "clip": "outside", "in": 0.55, "dur": 4.9, "hour": [15.7, 16.1], "pop": 1.75},
+    {"key": "exit", "clip": "exit", "in": 0.75, "dur": 5.0, "hour": [17.1, 17.5]},
+    {"key": "vacation", "clip": "calbank", "in": 0.95, "dur": 3.9, "hour": [34.0, 34.6]},
+    {"key": "bank", "clip": "calbank", "in": 4.85, "dur": 4.9, "hour": [36.2, 36.4], "cont": true},
+    {"key": "shifts", "clip": "shifts", "in": 0.90, "dur": 4.8, "hour": [40.2, 40.5]},
+    {"key": "dark", "clip": "dark", "in": 0.55, "dur": 4.6, "hour": [50.4, 50.6]}
+  ],
+  "en": [
+    {"key": "intro", "clip": "morning", "in": 1.20, "dur": 2.7, "hour": [6.7, 8.5]},
+    {"key": "stamp", "clip": "morning", "in": 3.90, "dur": 5.3, "hour": [8.68, 9.1], "cont": true},
+    {"key": "countdown", "clip": "countdown", "in": 0.55, "dur": 4.3, "hour": [15.45, 15.65]},
+    {"key": "outside", "clip": "outside", "in": 0.55, "dur": 4.9, "hour": [15.7, 16.1], "pop": 1.75},
+    {"key": "exit", "clip": "exit", "in": 0.75, "dur": 5.0, "hour": [17.1, 17.5]},
+    {"key": "vacation", "clip": "calbank", "in": 0.95, "dur": 3.9, "hour": [34.0, 34.6]},
+    {"key": "bank", "clip": "calbank", "in": 4.85, "dur": 4.9, "hour": [36.2, 36.4], "cont": true},
+    {"key": "shifts", "clip": "shifts", "in": 0.90, "dur": 4.8, "hour": [40.2, 40.5]},
+    {"key": "dark", "clip": "dark", "in": 0.55, "dur": 4.6, "hour": [50.4, 50.6]}
+  ]
+}

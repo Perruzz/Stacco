@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  The eight screenshots of the store page, one day of sky.
+
+  The first is the moment the app is made for: the golden light just before leaving. Then the day
+  starts over and goes from dawn to night, a slide at a time, and the sun crosses the strip as it
+  crosses the ring of the app. Every screen was captured at the hour of the sky behind it.
+-->
+<style>
+  @font-face { font-family: Outfit; src: url(../../app/src/main/res/font/outfit.ttf); font-weight: 100 900; }
+  @font-face { font-family: Manrope; src: url(../../app/src/main/res/font/manrope.ttf); font-weight: 200 800; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #F6F9F4; }
+  body { position: relative; font-family: Manrope, sans-serif; -webkit-font-smoothing: antialiased;
+         --ink: #15201A; --soft: #37443D; --shade: 6, 40, 28; }
+  body.dark { --ink: #E4EBE6; --soft: #B9C5BE; --shade: 0, 0, 0; }
+  canvas { position: absolute; inset: 0; }
+
+  .copy { position: absolute; left: 64px; right: 64px; top: 0; height: 392px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 20px; }
+  h1 { font-family: Outfit, sans-serif; font-weight: 640; font-size: 80px; line-height: 1.04; letter-spacing: -1.7px; color: var(--ink); text-wrap: balance; }
+  p { font-weight: 600; font-size: 37px; line-height: 1.32; letter-spacing: -0.2px; color: var(--soft); text-wrap: balance; max-width: 850px; }
+
+  /* The phone is a pane of frosted glass, like the cards of the app: a veil and a lit upper edge. */
+  .glass { position: absolute; background: rgba(255,255,255,0.42);
+           box-shadow: 0 70px 130px -34px rgba(var(--shade), 0.50), 0 26px 54px -18px rgba(var(--shade), 0.26); }
+  .glass::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+           background: linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(255,255,255,0.55) 40%, rgba(255,255,255,0.28) 100%);
+           -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .dark .glass { background: rgba(255,255,255,0.10); box-shadow: 0 70px 130px -34px rgba(0,0,0,0.85), 0 26px 54px -18px rgba(0,0,0,0.6); }
+  .dark .glass::after { background: linear-gradient(180deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.14) 40%, rgba(255,255,255,0.07) 100%); }
+  .phone { left: 181px; top: 396px; width: 718px; padding: 14px; border-radius: 72px; }
+  .phone img { display: block; width: 690px; border-radius: 58px; box-shadow: 0 0 0 1px rgba(var(--shade), 0.10); }
+
+  /* Outside the app: the notification, the tile and the widget, each a pane of its own. */
+  .piece { padding: 13px; }
+  .piece img { display: block; width: 100%; }
+</style>
+</head>
+<body>
+<canvas id="sky" width="1080" height="1920"></canvas>
+<div class="copy"><h1 id="h1"></h1><p id="p"></p></div>
+<div id="stage"></div>
+<script src="sky.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const i = +q.get('i'), lang = q.get('lang') || 'it', raw = q.get('raw');
+const SLIDES = window.SLIDES = [
+  { shot: '01_countdown', hour: 15.9, sun: { x: 958, y: 822, r: 92, color: '#FFC64A' },
+    it: ['Sai sempre quando puoi staccare', 'Conto alla rovescia all’uscita, anche con la banca ore.'],
+    en: ['Always know when you can leave', 'A live countdown to your exit time, hour bank included.'] },
+  { shot: '02_dial', hour: 8.3, sun: { x: 96, y: 1262, r: 70, color: '#FFCF73' },
+    it: ['Timbra in un tocco', 'Gira la ghiera per correggere i\u00A0minuti: vedi subito a che ora esci.'],
+    en: ['Clock in with one tap', 'Turn the dial to fix the minutes: your exit time shows at once.'] },
+  { shot: '03_calendar', hour: 10.4, sun: { x: 84, y: 742, r: 62, color: '#FFDC83' },
+    it: ['Il mese a colpo d’occhio', 'Sede, smart working, trasferte, ferie e festività, con il saldo di ogni giorno.'],
+    en: ['Your month at a glance', 'Office, remote work, trips, vacation and holidays, with each day’s balance.'] },
+  { shot: '04_bank', hour: 12.2, sun: { x: 978, y: 372, r: 58, color: '#FFE28F' },
+    it: ['La banca ore, sempre chiara', 'Saldo, andamento e scadenze: usi le ore prima che scadano.'],
+    en: ['Your hour bank, crystal clear', 'Balance, trend and expiry: use your hours before they run out.'] },
+  { shot: '05_vacation', hour: 14.5, sun: { x: 1000, y: 716, r: 64, color: '#FFDA78' },
+    it: ['Ferie in un gesto', 'Tieni premuto e scorri sui giorni: vedi subito quante ferie ti restano.'],
+    en: ['Time off in one gesture', 'Press and drag across the days to see how much vacation is left.'] },
+  { shot: '06_shifts', hour: 16.4, sun: { x: 974, y: 1236, r: 96, color: '#FFAE57' },
+    it: ['Lavori a turni? Pianifica il mese', 'Mattina, pomeriggio e notte: scegli il turno e tocca i giorni.'],
+    en: ['Shift work? Plan\u00A0your\u00A0month', 'Morning, afternoon or night: pick a shift and tap the days.'] },
+  { layout: 'outside', hour: 17.35, sun: { x: 268, y: 1392, r: 62, color: '#FFFFFF', moon: true, show: 0.92, light: 0.30, wide: 0.5 },
+    it: ['Anche fuori dall’app', 'Notifica live, widget e riquadro rapido per timbrare al volo.'],
+    en: ['Right where you need it', 'Live notification, home screen widget and a Quick Settings tile.'] },
+  { shot: '08_night', hour: 26, dark: true, sun: { x: 944, y: 452, r: 50, color: '#E3E9FF', moon: true, wide: 0.16, halo: 760 },
+    it: ['Turni di notte e tema scuro', 'Nessun account: i tuoi dati restano sul telefono.'],
+    en: ['Night shifts, dark theme', 'No account needed: your data stays on your phone.'] },
+];
+const s = SLIDES[i];
+if (s.dark) document.body.classList.add('dark');
+document.getElementById('h1').textContent = s[lang][0];
+document.getElementById('p').textContent = s[lang][1];
+
+// The sky along the strip, [at] in slides from the left edge of the first.
+const RICH = 1.32;
+function strip(at) {
+  if (s.dark) return Sky.rich(Sky.at(17.55 + Math.min(1, (at - 7) / 0.5) * 1.3, true), 1.15);
+  const k = Math.min(5, Math.max(0, Math.floor(at - 0.5))), t = Sky.clamp(at - 0.5 - k, at < 0.5 ? -0.5 : 0, 1.5);
+  const a = SLIDES[k].hour, b = SLIDES[k + 1].hour;
+  // From the evening of the first slide straight to the morning after; from then on the hours go by.
+  const sky = k === 0 ? (t <= 0 ? Sky.at(a + t * 0.8) : Sky.mix(Sky.at(a), Sky.at(b), t)) : Sky.at(a + (b - a) * t);
+  return Sky.rich(sky, RICH);
+}
+const beside = [i - 1, i + 1].filter((k) => SLIDES[k]?.sun && !SLIDES[k].sun.moon && !s.dark)
+  .map((k) => ({ ...SLIDES[k].sun, x: SLIDES[k].sun.x + (k - i) * 1080 }));
+Sky.mount(document.getElementById('sky')).paint({
+  sky: (x) => strip(i + x), dark: !!s.dark, sun: s.sun, beside, hills: 190, base: 0.80, world: i * 1080, time: 11,
+});
+
+const stage = document.getElementById('stage');
+if (s.layout === 'outside') {
+  // [picture, left, top, width, corner of the real thing at its own size, its width]
+  stage.innerHTML = [['07_notification', 62, 436, 956, 73, 996], ['07_tile', 62, 966, 452, 74, 487], ['07_widget', 552, 966, 466, 74, 452]]
+    .map(([name, x, y, w, corner, own]) => `<div class="glass piece" style="left:${x}px;top:${y}px;width:${w}px;border-radius:${Math.round(corner * (w - 26) / own + 13)}px"><img src="${raw}/${name}.png"></div>`).join('');
+} else {
+  stage.innerHTML = `<div class="glass phone"><img src="${raw}/${s.shot}.png"></div>`;
+}
+</script>
+</body>
+</html>

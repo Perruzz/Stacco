@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- The feature graphic, also the cover of the video: Google Play puts its play button in the middle, so nothing stands there. -->
+<style>
+  @font-face { font-family: Outfit; src: url(../../app/src/main/res/font/outfit.ttf); font-weight: 100 900; }
+  @font-face { font-family: Manrope; src: url(../../app/src/main/res/font/manrope.ttf); font-weight: 200 800; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 500px; overflow: hidden; }
+  body { position: relative; font-family: Manrope, sans-serif; -webkit-font-smoothing: antialiased; color: #15201A; }
+  canvas { position: absolute; inset: 0; }
+  .copy { position: absolute; left: 104px; top: 0; bottom: 34px; width: 380px; display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .name { font-family: Outfit; font-weight: 660; font-size: 78px; line-height: 1; letter-spacing: -2px; }
+  .tag { margin-top: 20px; font-family: Outfit; font-weight: 560; font-size: 36px; line-height: 1.16; letter-spacing: -0.6px; color: #1C2B23; }
+  .inner { position: absolute; left: 590px; top: 66px; width: 340px; height: 340px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .l { font-weight: 750; font-size: 21px; color: #37443D; }
+  .t { font-family: Outfit; font-weight: 620; font-size: 92px; line-height: 1.02; letter-spacing: -3px; font-feature-settings: 'tnum'; margin-top: 2px; }
+  .chip { margin-top: 8px; font-weight: 750; font-size: 20px; color: #002117; background: #B4F1D3; padding: 5px 16px 6px; border-radius: 20px; }
+</style>
+</head>
+<body>
+<canvas id="sky" width="1024" height="500"></canvas>
+<canvas id="ring" width="1024" height="500"></canvas>
+<div class="copy">
+  <div class="brand"><canvas id="mark" width="84" height="84" style="position:static"></canvas><div class="name">Stacco</div></div>
+  <div class="tag" id="tag"></div>
+</div>
+<div class="inner"><div class="l" id="l"></div><div class="t">17:07</div><div class="chip" id="c"></div></div>
+<script src="sky.js"></script>
+<script src="ring.js"></script>
+<script>
+const lang = new URLSearchParams(location.search).get('lang') || 'it';
+const T = { it: ['Sai sempre a che ora<br>puoi staccare.', 'Stacchi alle', 'tra 1h 29m'], en: ['Always know when<br>you can leave.', 'You leave at', 'in 1h 29m'] }[lang];
+document.getElementById('tag').innerHTML = T[0];
+document.getElementById('l').textContent = T[1];
+document.getElementById('c').textContent = T[2];
+
+// The golden hour before the exit, a little warmer from left to right.
+Sky.mount(document.getElementById('sky')).paint({
+  sky: (x) => Sky.rich(Sky.at(15.0 + 1.25 * x), 1.42), sun: { x: 1010, y: 210, r: 1, show: 0, halo: 760, wide: 0.95 }, hills: 74, base: 0.84, world: 800, time: 11,
+});
+
+const g = document.getElementById('ring').getContext('2d');
+const cx = 760, cy = 236, r = 158, t = 19;
+// The dial under the ring: a white disc lit from above, with a soft shadow.
+const drop = 20, wide = r * 1.42, shade = g.createRadialGradient(cx, cy + drop, 0, cx, cy + drop, wide);
+for (let k = 0; k <= 20; k++) {
+  const at = 0.60 + 0.40 * k / 20, left = 1 - k / 20;   // it dies out smoothly: no edge to see
+  shade.addColorStop(at, `rgba(52,62,20,${(0.30 * left * left * (3 - 2 * left) * left).toFixed(4)})`);
+}
+g.fillStyle = shade; g.beginPath(); g.arc(cx, cy + drop, wide, 0, 7); g.fill();
+const face = g.createLinearGradient(cx - 70, cy - r, cx + 70, cy + r);
+face.addColorStop(0, '#FFFFFF'); face.addColorStop(1, '#EAF3EC');
+g.fillStyle = face; g.beginPath(); g.arc(cx, cy, r - t * 0.5 - 7, 0, 7); g.fill();
+// Its ticks, one every half minute, as on the bezel of the app.
+g.lineCap = 'round';
+for (let k = 0; k < 60; k++) {
+  const [x1, y1] = Ring.on(cx, cy, r - 21, k / 60), [x2, y2] = Ring.on(cx, cy, r - (k % 2 ? 25 : 29), k / 60);
+  g.strokeStyle = k % 2 ? 'rgba(66,78,71,0.20)' : 'rgba(66,78,71,0.42)'; g.lineWidth = k % 2 ? 1.2 : 1.8;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+}
+Ring.day(g, { cx, cy, r, t, progress: 0.824, pause: [0.459, 0.518], marker: 0.882, track: 'rgba(43,74,60,0.17)' });
+Ring.mark(document.getElementById('mark').getContext('2d'), { cx: 40, cy: 45, unit: 84 / 56, color: '#0E6E50', leafColor: '#0F7C52' });
+</script>
+</body>
+</html>

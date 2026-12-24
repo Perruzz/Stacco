@@ -1,0 +1,335 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  The store video. `render(t)` draws the frame at second t: nothing is kept from one frame to the
+  next, so render_video.mjs can draw them in any order, several at a time.
+
+  The sky around the phone is the sky of the app at the hour of the scene, and what happens in the
+  app spills out into it: the light of a stamp, the leaves of the exit, the switch to the dark theme.
+  They follow the same formulas as the app (SkyStage.kt, Effects.kt, StaccoRoot.kt), so a leaf that
+  leaves the screen goes on outside it.
+-->
+<style>
+  @font-face { font-family: Outfit; src: url(../../app/src/main/res/font/outfit.ttf); font-weight: 100 900; }
+  @font-face { font-family: Manrope; src: url(../../app/src/main/res/font/manrope.ttf); font-weight: 200 800; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #F6F9F4; }
+  body { position: relative; font-family: Manrope, sans-serif; -webkit-font-smoothing: antialiased; }
+  body > canvas { position: absolute; inset: 0; }
+
+  .copy { position: absolute; left: 50px; right: 50px; top: 0; height: 392px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 20px; }
+  h1 { font-family: Outfit, sans-serif; font-weight: 640; font-size: 78px; line-height: 1.04; letter-spacing: -1.7px; text-wrap: balance; }
+  p { font-weight: 600; font-size: 37px; line-height: 1.32; letter-spacing: -0.2px; text-wrap: balance; max-width: 920px; }
+  .brandline { display: flex; align-items: center; gap: 24px; font-weight: 660; font-size: 100px; letter-spacing: -2.4px; }
+  .brandline img { width: 98px; height: 98px; border-radius: 27px; box-shadow: 0 14px 30px -10px rgba(6,40,28,0.55); }
+
+  /* The panes of glass of slides.html; the two looks fade into each other with --night. */
+  .glass { position: absolute; will-change: transform; background: rgba(255,255,255, calc(0.42 - 0.32 * var(--night, 0)));
+           box-shadow: 0 70px 130px -34px rgba(6,40,28, calc(0.50 + 0.30 * var(--night, 0))), 0 26px 54px -18px rgba(6,40,28, calc(0.26 + 0.30 * var(--night, 0))); }
+  .glass::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; opacity: calc(1 - 0.58 * var(--night, 0));
+           background: linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(255,255,255,0.55) 40%, rgba(255,255,255,0.28) 100%);
+           -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .phone { left: 181px; top: 396px; width: 718px; padding: 14px; border-radius: 72px; }
+  .screen { position: relative; width: 690px; height: 1533px; border-radius: 58px; overflow: hidden; background: #F6F9F4; box-shadow: 0 0 0 1px rgba(6,40,28,0.10); }
+  .screen img { position: absolute; left: 0; top: 0; width: 692px; height: 1533px; }   /* the last column of the clips is black */
+  .piece { left: 0; top: 0; padding: 13px; opacity: 0; transform-origin: 0 0; }
+  .piece img { display: block; width: 100%; }
+  #tile { z-index: 1; } #notification, #widget { z-index: 2; }
+
+  .outro { position: absolute; inset: 0; opacity: 0; text-align: center; color: #15201A; }
+  .outro canvas { position: absolute; left: 410px; top: 560px; border-radius: 70px; box-shadow: 0 50px 90px -26px rgba(6,40,28,0.62); }
+  .outro .n { position: absolute; left: 0; right: 0; top: 876px; font-family: Outfit; font-weight: 660; font-size: 138px; letter-spacing: -3.4px; line-height: 1; }
+  .outro .t { position: absolute; left: 0; right: 0; top: 1040px; font-family: Outfit; font-weight: 540; font-size: 50px; letter-spacing: -0.6px; color: #26352D; }
+  .outro .f { position: absolute; left: 60px; right: 60px; top: 1166px; display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+  .outro .f span { font-weight: 700; font-size: 32px; color: #0E6E50; background: rgba(255,255,255,0.82); padding: 15px 30px 17px; border-radius: 40px; box-shadow: 0 14px 34px -14px rgba(6,40,28,0.35); }
+</style>
+</head>
+<body>
+<canvas id="day" width="1080" height="1920"></canvas>
+<canvas id="night" width="1080" height="1920"></canvas>
+<canvas id="light" width="1080" height="1920"></canvas>
+<div class="copy" id="copy"><h1 id="h1"></h1><p id="p"></p></div>
+<div class="glass phone" id="phone"><div class="screen"><img id="a"><img id="b"></div></div>
+<canvas id="leaves" width="1080" height="1920"></canvas>
+<div class="glass piece" id="notification"><img></div>
+<div class="glass piece" id="tile"><img></div>
+<div class="glass piece" id="widget"><img></div>
+<div class="outro" id="outro"><canvas id="mark" width="260" height="260"></canvas><div class="n">Stacco</div><div class="t" id="otag"></div><div class="f" id="ofeat"></div></div>
+<script src="sky.js"></script>
+<script src="ring.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const lang = q.get('lang') || 'it';
+const clips = q.get('clips');           // folder with one sub-folder of JPEG frames per clip
+const raw = q.get('raw');               // the screenshots, for the pieces outside the app
+const FPS = 30;
+
+const TEXT = {
+  it: {
+    intro: ['Stacco', 'Il tuo tempo, finalmente chiaro.'],
+    stamp: ['Timbra in un tocco', 'Gira la ghiera: vedi subito a che ora esci.'],
+    countdown: ['Sai sempre quando staccare', 'Conto alla rovescia all’uscita, anche con la banca ore.'],
+    outside: ['Anche fuori dall’app', 'Notifica live, widget e riquadro rapido.'],
+    exit: ['È ora di staccare', 'Un tocco chiude la giornata e aggiorna la banca ore.'],
+    vacation: ['Ferie in un gesto', 'Tieni premuto e scorri sui giorni del calendario.'],
+    bank: ['La banca ore, sempre chiara', 'Saldo, andamento e scadenze delle ore.'],
+    shifts: ['Lavori a turni?', 'Pianifica mattina, pomeriggio e notte in pochi tocchi.'],
+    dark: ['Di giorno e di notte', 'Il cielo dell’app segue l’ora vera, anche in tema scuro.'],
+    outro: ['Il tuo tempo, finalmente chiaro.', ['Nessun account', 'Dati sul telefono', 'Italiano, inglese, portoghese']],
+  },
+  en: {
+    intro: ['Stacco', 'Your time, finally clear.'],
+    stamp: ['Clock in with one tap', 'Turn the dial: your exit time shows at once.'],
+    countdown: ['Know when you can leave', 'A live countdown to your exit, hour bank included.'],
+    outside: ['Right where you need it', 'Live notification, widget and Quick Settings tile.'],
+    exit: ['Time to go', 'One tap closes the day and updates your hour bank.'],
+    vacation: ['Time off in one gesture', 'Press and drag across the days of the calendar.'],
+    bank: ['Your hour bank, crystal clear', 'Balance, trend and expiry of your hours.'],
+    shifts: ['Shift work?', 'Plan mornings, afternoons and nights in a few taps.'],
+    dark: ['Day and night', 'The sky in the app follows the real hour, in the dark theme too.'],
+    outro: ['Your time, finally clear.', ['No account', 'Data stays on your phone', 'English, Italian, Portuguese']],
+  },
+}[lang];
+
+const SCENES = window.SCENES = JSON.parse(decodeURIComponent(q.get('scenes')));
+const LAST = SCENES[SCENES.length - 1], OUTRO = 3.9;
+const TOTAL = window.TOTAL = LAST.end + OUTRO;
+
+const $ = (id) => document.getElementById(id);
+const clamp = Sky.clamp;
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeInOut = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+/** A spring let go at 0 with a soft overshoot, like the app's (damping ratio, how fast). */
+const spring = (x, damping = 0.72, speed = 9) => { if (x <= 0) return 0; const w = speed * Math.sqrt(1 - damping * damping); return 1 - Math.exp(-damping * speed * x) * (Math.cos(w * x) + damping * speed / w * Math.sin(w * x)); };
+/** CSS-like cubic Bézier easing. */
+function bezier(x1, y1, x2, y2) {
+  const f = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  return (x) => { x = clamp(x); let lo = 0, hi = 1; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (f(x1, x2, m) < x) lo = m; else hi = m; } return f(y1, y2, (lo + hi) / 2); };
+}
+const arrive = bezier(0.16, 1, 0.3, 1);
+
+$('otag').textContent = TEXT.outro[0];
+$('ofeat').innerHTML = TEXT.outro[1].map((s) => `<span>${s}</span>`).join('');
+
+// --- The world: the hour goes by between a scene and the next, always forward -------------------
+const day = Sky.mount($('day')), night = Sky.mount($('night'));
+const KEYS = [[0, SCENES[0].hour[0]]];
+for (const s of SCENES) {
+  if (s !== SCENES[0]) KEYS.push([s.start + 0.75, s.hour[0]]);
+  KEYS.push([s.end - 0.35, s.hour[1]]);
+}
+function hourAt(t) {
+  const i = KEYS.findIndex(([k]) => t < k);
+  if (i < 0) return KEYS[KEYS.length - 1][1];
+  if (i === 0) return KEYS[0][1];
+  const [a, ha] = KEYS[i - 1], [b, hb] = KEYS[i];
+  return lerp(ha, hb, smooth((t - a) / (b - a)));
+}
+/** The sun goes around the phone: up along its left side, behind it at noon, down along the right. */
+function sunAt(hour) {
+  const h = ((hour % 24) + 24) % 24, f = (h - Sky.SUNRISE) / (Sky.SUNSET - Sky.SUNRISE);
+  if (f < -0.12 || f > 1.12) return null;
+  const c = Math.cos(Math.PI * f), high = Math.sin(Math.PI * f), low = 1 - clamp(high / 0.75);
+  return { x: 540 - 452 * Math.sign(c) * Math.pow(Math.abs(c), 0.35), y: 1400 - 960 * high, r: lerp(62, 92, low),
+    color: '#' + Sky.lerp(Sky.hex('#FFDC82'), Sky.hex('#FFB057'), smooth(low)).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join(''), show: 1 };
+}
+const worldAt = (t) => SCENES.reduce((sum, s, i) => sum + (i ? 430 * smooth((t - s.start + 0.45) / 1.3) : 0), 600) + t * 9;
+
+// --- What the app does outside its screen -------------------------------------------------------
+const SCREEN = { x: 195, y: 410, w: 690, h: 1533, r: 58 }, DP = 690 / (720 / 1.75);   // a dp of the clip, in pixels here
+
+/** kotlin.random.Random(seed): the same leaves as the app's, one by one. */
+function kotlinRandom(seed) {
+  let x = seed | 0, y = seed >> 31, z = 0, w = 0, v = ~seed, addend = (seed << 10) ^ (y >>> 4);
+  const next = () => { let t = x; t ^= t >>> 2; x = y; y = z; z = w; const v0 = v; w = v0; t = (t ^ (t << 1)) ^ v0 ^ (v0 << 4); v = t; addend = (addend + 362437) | 0; return (t + addend) | 0; };
+  for (let i = 0; i < 64; i++) next();
+  return { float: () => (next() >>> 8) / 16777216, int: (n) => { let bits, r; do { bits = next() >>> 1; r = bits % n; } while (((bits - r + (n - 1)) | 0) < 0); return r; } };
+}
+const LEAVES = (() => {
+  const random = kotlinRandom(1), palette = ['#0F7C52', '#0E6E50', '#1C8A63', '#EDB53A', '#647E10', '#FFC443'];
+  return Array.from({ length: 84 }, () => {
+    const angle = random.float() * 2 * Math.PI, speed = 260 + random.float() * 620;
+    return { vx: Math.cos(angle) * speed * 0.9, vy: Math.sin(angle) * speed * 0.7 - 620, fall: 150 + random.float() * 130, sway: 14 + random.float() * 26, pace: 1.6 + random.float() * 1.8,
+      turn: random.float() * 360, spin: (random.float() - 0.5) * 240, flutter: 2 + random.float() * 4, length: 11 + random.float() * 13, color: palette[random.int(6)], round: random.int(6) === 0 };
+  });
+})();
+/** The leaves [t] seconds after the exit, thrown from [x], [y]; the screen itself shows its own. */
+window.leavesAt = (t, x0, y0) => LEAVES.map((l) => {
+  const thrown = (1 - Math.exp(-3.2 * t)) / 3.2, swing = Math.sin(l.pace * t + l.turn) * l.sway * (1 - Math.exp(-1.4 * t));
+  return { x: x0 + (l.vx * thrown + swing) * DP, y: y0 + (l.vy * thrown + l.fall * (t - thrown)) * DP, degrees: l.turn + l.spin * t + swing, side: 0.25 + 0.75 * Math.abs(Math.cos(l.flutter * t + l.turn)), l };
+});
+function drawLeaves(g, t, x0, y0) {
+  g.globalAlpha = clamp((4.6 - t) / 1.1);
+  for (const { x, y, degrees, side, l } of leavesAt(t, x0, y0)) {
+    if (l.round) { g.fillStyle = l.color; g.beginPath(); g.arc(x, y, l.length * 0.22 * DP, 0, 7); g.fill(); continue; }
+    g.save(); g.translate(x, y); g.rotate(degrees * Math.PI / 180); g.scale(side, 1);
+    Ring.leaf(g, 0, 0, l.length * DP, 0, l.color);
+    g.restore();
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'destination-out';
+  g.beginPath(); g.roundRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h, SCREEN.r); g.fill();
+  g.globalCompositeOperation = 'source-over';
+}
+/** The light of a stamp, [p] of the way from the dial over the whole sky (drawPulse in Backgrounds.kt). */
+function drawPulse(g, p, x, y, rgb) {
+  const r = 914.3 * DP * (0.20 + 1.15 * p), a = 1 - p, f = g.createRadialGradient(x, y, 0, x, y, r);
+  for (const [at, alpha] of [[0, 0], [0.42, 0.08], [0.70, 0.50], [0.84, 0.26], [1, 0]]) f.addColorStop(at, `rgba(${rgb},${alpha * a})`);
+  g.fillStyle = f; g.fillRect(0, 0, 1080, 1920);
+}
+
+// --- The pieces of the app outside the app: from their place in the shade to slide 7 ------------
+const PIECES = [
+  // id, picture, box in the screenshot (1080 wide), then left, top, width, corner of the pane
+  { id: 'notification', from: [42, 574, 996], to: [62, 436, 956], own: 996, corner: 73, delay: 0 },
+  { id: 'tile', from: [42, 132, 487], to: [62, 966, 452], own: 487, corner: 74, delay: 0.08 },
+  { id: 'widget', from: null, to: [552, 966, 466], own: 452, corner: 74, delay: 0.20 },
+];
+for (const p of PIECES) { p.el = $(p.id); p.el.firstElementChild.src = `${raw}/07_${p.id}.png`; p.el.style.width = p.to[2] + 'px'; p.el.style.borderRadius = Math.round(p.corner * (p.to[2] - 26) / p.own + 13) + 'px'; }
+
+function frameOf(scene, u) {
+  const k = Math.min(scene.frames - 1, Math.max(0, Math.round((scene.in + u) * FPS)));
+  return `${clips}/${scene.clip}/${String(k).padStart(6, '0')}.jpg`;
+}
+
+let shown = '';
+function caption(key, alpha, dy) {
+  if (key !== shown) {
+    const [title, sub] = TEXT[key];
+    $('h1').innerHTML = key === 'intro' ? `<span class="brandline"><img src="${q.get('icon')}">${title}</span>` : title;
+    $('p').textContent = sub;
+    shown = key;
+  }
+  $('h1').style.opacity = alpha;
+  $('h1').style.transform = `translateY(${dy}px)`;
+  $('p').style.opacity = clamp(alpha * 1.25 - 0.25);
+  $('p').style.transform = `translateY(${dy * 1.5}px)`;
+}
+
+const INK = [Sky.hex('#15201A'), Sky.hex('#E4EBE6')], SOFT = [Sky.hex('#37443D'), Sky.hex('#B9C5BE')];
+
+window.render = async function (t) {
+  let i = SCENES.findIndex((s) => t < s.end);
+  if (i < 0) i = SCENES.length - 1;
+  const s = SCENES[i], u = t - s.start, over = t - LAST.end;    // over > 0 in the outro
+  const g = $('light').getContext('2d'), front = $('leaves').getContext('2d');
+  g.clearRect(0, 0, 1080, 1920); front.clearRect(0, 0, 1080, 1920);
+
+  // How much of the picture is night: the switch of the theme opens from the button that was
+  // tapped, on the phone and around it; at the end the sun comes up again.
+  const dark = s.dark ? clamp((u - s.dark.at) / 0.76) : 0;
+  const wake = over > 0 ? smooth((over - 0.55) / 1.15) : 0;
+  const ink = s.dark ? smooth((u - s.dark.at - 0.18) / 0.35) * (1 - smooth((over - 0.35) / 0.6)) : 0;
+
+  // The sky.
+  const hour = over > 0 ? lerp(LAST.hour[1], 55.95, smooth(over / 1.7)) : hourAt(t);
+  const world = worldAt(t);
+  if (over <= 0) {
+    day.paint({ sky: Sky.rich(Sky.at(hour), 1.32), sun: s.dark ? { x: 944, y: 452, r: 50, color: '#FFFFFF', moon: true, show: 0.95 * smooth(u / 0.7), light: 0.2, wide: 0.4 } : sunAt(hour), hills: 190, base: 0.80, world, time: t + 4 });
+  } else {
+    // The icon comes up like the sun: the light is behind it.
+    day.paint({ sky: Sky.rich(Sky.at(hour), 1.32), sun: { x: 540, y: lerp(1500, 690, easeOut((over - 0.2) / 1.5)), r: 1, show: 0, wide: 0.95, halo: 1150 }, hills: 190, base: 0.80, world, time: t + 4 });
+  }
+  const N = $('night');
+  if (dark > 0 && wake < 1) {
+    // At the end the night turns to the violet and amber of dawn before the day comes through.
+    night.paint({ sky: Sky.rich(Sky.at(over > 0 ? lerp(29.6, 31.75, smooth(over / 1.0)) : LAST.hour[1], true), 1.25 + 0.35 * smooth(over / 0.8)), dark: true, sun: { x: 944, y: 452, r: 50, color: '#E3E9FF', moon: true, wide: 0.16, halo: 760, show: 1 - smooth(over / 0.7) }, hills: 190, base: 0.80, world, time: t + 4 });
+    // As wide as on the phone in that moment (measured in the clip), then on to the far corners.
+    const cx = SCREEN.x + s.dark.x * SCREEN.w / 720, cy = SCREEN.y + s.dark.y * SCREEN.h / 1600, R = s.dark.radius;
+    const n = R.findIndex(([at]) => u < at), [a, ra] = R[Math.max(0, n - 1)], [b, rb] = R[Math.max(0, n)];
+    const wide = n < 0 ? R[R.length - 1][1] + (u - R[R.length - 1][0]) * 3600 : n === 0 ? 0 : lerp(ra, rb, (u - a) / (b - a));
+    N.style.clipPath = wide < 1700 ? `circle(${wide * SCREEN.w / 720}px at ${cx}px ${cy}px)` : 'none';
+    N.style.opacity = 1 - wake;
+    N.style.display = 'block';
+  } else {
+    N.style.display = 'none';
+  }
+
+  // The phone: up from below at the start, out of the way of the pieces, away at the end.
+  let py = t < 1.1 ? (1 - easeOut(t / 1.1)) * 1560 : 0;
+  const pop = s.pop ? u - s.pop : -1;
+  if (pop > 0) py = Math.pow(clamp((pop - 0.10) / 0.75), 2.2) * 1700;
+  const before = SCENES[i - 1];
+  if (before?.pop && u < 1.2) py = (1 - spring(u + 0.02, 0.86, 9)) * 1700;
+  if (over > 0) py = Math.pow(clamp(over / 0.8), 2.2) * 1700;
+  const phone = $('phone');
+  phone.style.transform = `translateY(${py}px)`;
+  phone.style.visibility = py > 1540 ? 'hidden' : 'visible';
+  document.body.style.setProperty('--night', ink);
+
+  // Its screen: the clip, with a short cross-fade from the scene before.
+  const A = $('a'), B = $('b'), next = frameOf(s, Math.min(u, s.end - s.start));
+  const fade = i > 0 && !s.cont && !before.pop ? clamp(u / 0.3) : 1;
+  if (A.getAttribute('src') !== next) A.src = next;
+  if (fade < 1) {
+    const prev = frameOf(before, before.end - before.start + u);
+    if (B.getAttribute('src') !== prev) B.src = prev;
+    B.style.opacity = 1 - smooth(fade);
+    B.style.display = 'block';
+  } else {
+    B.style.display = 'none';
+  }
+
+  // The light of a stamp and the leaves of the exit, beyond the edges of the screen.
+  if (s.pulse) {
+    const p = (u - s.pulse.at) / 1.25;
+    if (p > 0 && p < 1) drawPulse(g, arrive(p), SCREEN.x + s.pulse.x * SCREEN.w / 720, SCREEN.y + s.pulse.y * SCREEN.h / 1600, s.pulse.color);
+  }
+  if (s.leaves) {
+    const l = u - s.leaves.at;
+    if (l > 0 && l < 4.6) drawLeaves(front, l, SCREEN.x + s.leaves.x * SCREEN.w / 720, SCREEN.y + s.leaves.y * SCREEN.h / 1600);
+  }
+
+  // Captions: in over half a second, out in the last moments of a scene.
+  const start = i === 0 ? 0.25 : 0.12, capIn = easeOut((u - start) / 0.6), capOut = s === LAST ? 1 - clamp(over / 0.3) : 1 - clamp((u - (s.end - s.start - 0.28)) / 0.28);
+  caption(s.key, over > 0 ? capOut : Math.min(capIn, capOut), (1 - capIn) * 30 - (1 - capOut) * 16);
+  $('h1').style.color = Sky.css(Sky.lerp(...INK, ink));
+  $('p').style.color = Sky.css(Sky.lerp(...SOFT, ink));
+
+  // The pieces come out of the shade and take their places; then they leave to the sides.
+  for (const p of PIECES) {
+    const v = pop - p.delay, away = pop > 0 ? smooth((u - (s.end - s.start - 0.42)) / 0.42) : 0;
+    if (v <= 0) { p.el.style.opacity = 0; continue; }
+    const k = spring(v, 0.78, 8), k0 = 690 / 1080;
+    let x, y, scale;
+    if (p.from) {
+      const w0 = p.from[2] * k0 / (p.to[2] - 26) * p.to[2];   // the pane whose picture matches the screenshot
+      const x0 = SCREEN.x + p.from[0] * k0 - 13 * w0 / p.to[2], y0 = SCREEN.y + p.from[1] * k0 - 13 * w0 / p.to[2];
+      scale = lerp(w0 / p.to[2], 1, k); x = lerp(x0, p.to[0], k); y = lerp(y0, p.to[1], k);
+      p.el.style.opacity = clamp(v / 0.08) * (1 - away);
+    } else {
+      scale = lerp(0.8, 1, k); x = lerp(p.to[0] + 420, p.to[0], k); y = lerp(p.to[1] + 260, p.to[1], k);
+      p.el.style.opacity = clamp(v / 0.2) * (1 - away);
+    }
+    if (p.id === 'notification') y -= 90 * away; else if (p.id === 'tile') x -= 120 * away; else x += 120 * away;
+    p.el.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+  }
+
+  // The end: the icon rises over the hills, its ring draws itself and the leaf comes out.
+  const O = $('outro');
+  if (over > 0.25) {
+    const o = over - 0.25, [icon, name, tag, chips] = O.children, k = spring(o, 0.80, 5.2);
+    O.style.opacity = 1;
+    const c = icon.getContext('2d'), bg = c.createLinearGradient(0, 0, 230, 260), glow = c.createRadialGradient(43, 14, 0, 43, 14, 166);
+    bg.addColorStop(0, '#154F3A'); bg.addColorStop(1, '#3E9E76');
+    glow.addColorStop(0, 'rgba(255,255,255,0.2)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+    c.clearRect(0, 0, 260, 260); c.fillStyle = bg; c.fillRect(0, 0, 260, 260); c.fillStyle = glow; c.fillRect(0, 0, 260, 260);
+    Ring.mark(c, { cx: 130, cy: 130, unit: 260 / 72, drawn: easeInOut((o - 0.35) / 0.95), grown: spring(o - 1.2, 0.45, 11) });
+    icon.style.transform = `translateY(${(1 - k) * 760}px) scale(${lerp(0.72, 1, k)})`;
+    icon.style.opacity = clamp(o / 0.25);
+    const rise = (el, at, dy) => { el.style.opacity = clamp((o - at) / 0.45); el.style.transform = `translateY(${(1 - easeOut((o - at) / 0.7)) * dy}px)`; };
+    rise(name, 0.75, 46); rise(tag, 0.98, 36); rise(chips, 1.22, 34);
+  } else {
+    O.style.opacity = 0;
+  }
+
+  await Promise.all([...document.images].filter((im) => im.src && im.style.display !== 'none').map((im) => im.decode().catch(() => null)));
+  return true;
+};
+</script>
+</body>
+</html>

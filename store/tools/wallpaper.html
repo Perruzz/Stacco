@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>* { margin: 0; } html, body { width: 1080px; height: 2400px; overflow: hidden; } canvas { display: block; }</style>
+</head>
+<body>
+<!-- The wallpaper of the demo phone, for the screens outside the app: the sky of the app at ?hour=. -->
+<canvas id="sky" width="1080" height="2400"></canvas>
+<script src="sky.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const hour = +(q.get('hour') || 15.6), dark = q.has('dark');
+Sky.mount(document.getElementById('sky')).paint({ sky: Sky.rich(Sky.at(hour, dark), 1.12), dark, sun: { x: 830, y: 1500, r: 1, show: 0, halo: 1000 }, hills: 200, base: 0.82, world: 5200, time: 11 });
+</script>
+</body>
+</html>
