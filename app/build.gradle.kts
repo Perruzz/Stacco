@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.perruzz.stacco"
         minSdk = 26
         targetSdk = 37
-        versionCode = 22
-        versionName = "3.1.0"
+        versionCode = 23
+        versionName = "3.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
