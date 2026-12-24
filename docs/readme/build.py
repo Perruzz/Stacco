@@ -158,6 +158,8 @@ def calendar_screen(height=600):
         if d in office:
             s += f'<circle cx="{x}" cy="{y}" r="16.5" class="s-groove" stroke-width="2.6"/>' + arc(x, y, 16.5, 0, .958 if office[d] < 0 else 1, 2.6, "s-office")
             v = office[d]
+            if v > 0:  # the golden lap: an hour a turn, just outside the ring
+                s += arc(x, y, 19.25, 0, min(v / 60, 1), 1.5, "s-gold")
             s += text("±0" if v == 0 else f"{'−' if v < 0 else '+'}{abs(v)}m", x, y + 32, 11, ("soft" if v == 0 else "neg" if v < 0 else "pos") + " b", "middle")
         elif d == 16:
             s += arc(x, y, 16.5, 0, .82, 2.6, "s-office") + circle(x, y, 13, "pri")
@@ -551,7 +553,7 @@ if __name__ == "__main__":
         "calendar", 2, ("Calendario", "Calendar"),
         ("Il mese a colpo d'occhio, e il posto dove si corregge il passato e si pianifica il futuro.", "The month at a glance, and the place to fix the past and plan ahead."),
         [
-            ("**Un anello** è un giorno in sede: pieno se hai fatto le ore dovute. Sotto, quanto hai guadagnato o perso.", "**A ring** is a day at the office: full when you worked the hours due. Under it, what you gained or lost."),
+            ("**Un anello** è un giorno in sede: pieno se hai fatto le ore dovute. L'arco dorato è il tempo in più: un giro, un'ora.", "**A ring** is a day at the office: full when you worked the hours due. The golden arc is the extra time: one lap, one hour."),
             ("**Un nastro** è un periodo: ferie, smart working, trasferta, malattia, feste.", "**A ribbon** is a period: vacation, remote work, trips, sick leave, holidays."),
             ("**Tocca un giorno** per timbrature, permessi, note e tipo di giornata.", "**Tap a day** for its stamps, leave, notes and kind of day."),
             ("**Tieni premuto e trascina** per segnare più giorni insieme. Weekend e festivi restano liberi.", "**Press and drag** to mark several days at once. Weekends and holidays stay free."),
