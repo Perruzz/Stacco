@@ -156,10 +156,14 @@ def calendar_screen(height=600):
         x, y = cell(d)
         ink = "ink" if d in kind or d in office or d % 7 not in (5, 6) else "soft"
         if d in office:
-            s += f'<circle cx="{x}" cy="{y}" r="16.5" class="s-groove" stroke-width="2.6"/>' + arc(x, y, 16.5, 0, .958 if office[d] < 0 else 1, 2.6, "s-office")
             v = office[d]
-            if v > 0:  # the golden lap: an hour a turn, just outside the ring
+            # Short of its hours a ring never looks closed: the round ends of its arc would hide the gap.
+            s += f'<circle cx="{x}" cy="{y}" r="16.5" class="s-groove" stroke-width="2.6"/>' + arc(x, y, 16.5, 0, min(1 + v / 480, .955) if v < 0 else 1, 2.6, "s-office")
+            # Just outside it, an hour a turn: what the day brought, in gold, or the other way round what is missing.
+            if v > 0:
                 s += arc(x, y, 19.25, 0, min(v / 60, 1), 1.5, "s-gold")
+            elif v < 0:
+                s += arc(x, y, 19.25, max(1 + v / 60, 0), 1, 1.5, "s-neg")
             s += text("±0" if v == 0 else f"{'−' if v < 0 else '+'}{abs(v)}m", x, y + 32, 11, ("soft" if v == 0 else "neg" if v < 0 else "pos") + " b", "middle")
         elif d == 16:
             s += arc(x, y, 16.5, 0, .82, 2.6, "s-office") + circle(x, y, 13, "pri")
@@ -192,14 +196,23 @@ def bank_screen(height=600):
     s = sky(height) + status()
     s += title(("Banca ore", "Hour bank"), 205.5, 92, 22, anchor="middle") + say(("Venerdì 4 dicembre", "Friday 4 December"), 205.5, 126, 16, "soft b", "middle")
     s += big([("+2", "h"), ("35", "m")], 205.5, 214, 84, 32, "pos") + text("−20m", 205.5, 246, 14, "soft b", "middle")
-    pts = [(20, 412), (34, 396), (58, 396), (70, 372), (110, 372), (124, 354), (146, 298), (172, 298), (184, 312), (196, 304), (222, 304), (236, 318), (316, 318), (332, 306), (352, 292), (384, 292)]
-    line = f"M{pts[0][0]} {pts[0][1]}" + "".join(f"C{(a[0] + b[0]) / 2} {a[1]} {(a[0] + b[0]) / 2} {b[1]} {b[0]} {b[1]}" for a, b in zip(pts, pts[1:]))
-    s += f'<path d="{line}V436H20Z" style="fill:url(#area)"/><path d="M0 436H411" class="s-soft" stroke-dasharray="3 5" opacity=".6"/>'
+    # The balance at the end of each day since 1 October, when the hours of the quarter before expired.
+    quarter = [0, 12, 12, 12, 7, 7, -8, -8, 10, 10, 10, -5, -5, -15, -30, -10, -10, -10, 8, 8, 20, 20, 25, 25, 25, 0, 0, 15, 15, 33, 33,
+               33, 8, -7, 13, 13, 18, 18, 18, 8, 8, 34, 34, 34, 34, 34, 34, 34, 54, 54, 84, 84, 84, 89, 89, 106, 106, 183, 183, 183, 163,
+               175, 175, 175, 155, 155, 155, 155, 155, 155, 155, 170, 170, 170, 190, 190, 190]
+    zero = 430
+    at = lambda day: (round(20 + 371 * day / len(quarter), 1), round(zero - [0, *quarter][day] * .73, 1))
+    # A flat stretch needs only its two ends.
+    flat = lambda day: 0 < day < len(quarter) and at(day - 1)[1] == at(day)[1] == at(day + 1)[1]
+    pts = [at(day) for day in range(len(quarter) + 1) if not flat(day)]
+    line = f"M{pts[0][0]:g} {pts[0][1]:g}" + "".join(f"C{(p[0] + q[0]) / 2:g} {p[1]:g} {(p[0] + q[0]) / 2:g} {q[1]:g} {q[0]:g} {q[1]:g}" for p, q in zip(pts, pts[1:]))
+    (look, there), (end, now) = at(65), at(len(quarter))  # a finger on 4 December
+    s += f'<path d="{line}V{zero}H20Z" style="fill:url(#area)"/><path d="M0 {zero}H411" class="s-soft" stroke-dasharray="3 5" opacity=".6"/>'
     s += f'<path d="{line}" class="s-pos" stroke-width="3.2" stroke-linejoin="round" opacity=".45"/>'
-    s += f'<clipPath id="seen"><rect width="209" height="600"/></clipPath><path d="{line}" class="s-pos" stroke-width="3.6" stroke-linejoin="round" clip-path="url(#seen)"/>'
-    s += '<path d="M209 262V460" class="s-ink" stroke-width="1.6" opacity=".4"/>' + circle(209, 304, 14, "pos", 'opacity=".22"') + circle(209, 304, 7, "w") + circle(209, 304, 4.6, "pos")
-    s += circle(384, 292, 4.5, "pos", 'opacity=".5"')
-    s += say(("17 novembre", "17 November"), 20, 462, 12, "soft b") + say(("Oggi", "Today"), 391, 462, 12, "soft b", "end")
+    s += f'<clipPath id="seen"><rect width="{look:g}" height="600"/></clipPath><path d="{line}" class="s-pos" stroke-width="3.6" stroke-linejoin="round" clip-path="url(#seen)"/>'
+    s += f'<path d="M{look:g} 262V460" class="s-ink" stroke-width="1.6" opacity=".4"/>' + circle(look, there, 14, "pos", 'opacity=".22"') + circle(look, there, 7, "w") + circle(look, there, 4.6, "pos")
+    s += circle(end - 3, now, 4.5, "pos", 'opacity=".5"')
+    s += say(("1 ottobre", "1 October"), 20, 470, 12, "soft b") + say(("Questo trimestre", "This quarter"), 205.5, 470, 12, "ink b", "middle") + say(("Oggi", "Today"), 391, 470, 12, "soft b", "end")
     for x, pair in ((20, ("Imposta saldo", "Set balance")), (210.5, ("Rettifica", "Adjust"))):
         s += rect(x, 480, 180.5, 48, 20, "mint", 'opacity=".75"') + say(pair, x + 90, 509, 14, "onmint b", "middle")
     s += glass(20, 544, 371, 200) + title(("Scadenze", "Deadlines"), 40, 582, 19)
@@ -553,7 +566,7 @@ if __name__ == "__main__":
         "calendar", 2, ("Calendario", "Calendar"),
         ("Il mese a colpo d'occhio, e il posto dove si corregge il passato e si pianifica il futuro.", "The month at a glance, and the place to fix the past and plan ahead."),
         [
-            ("**Un anello** è un giorno in sede: pieno se hai fatto le ore dovute. L'arco dorato è il tempo in più: un giro, un'ora.", "**A ring** is a day at the office: full when you worked the hours due. The golden arc is the extra time: one lap, one hour."),
+            ("**Un anello** è un giorno in sede: pieno se hai fatto le ore dovute. Attorno, in oro il tempo in più e in rosso quello che manca: un giro, un'ora.", "**A ring** is a day at the office: full when you worked the hours due. Around it, gold for extra time and red for what is missing: one lap, one hour."),
             ("**Un nastro** è un periodo: ferie, smart working, trasferta, malattia, feste.", "**A ribbon** is a period: vacation, remote work, trips, sick leave, holidays."),
             ("**Tocca un giorno** per timbrature, permessi, note e tipo di giornata.", "**Tap a day** for its stamps, leave, notes and kind of day."),
             ("**Tieni premuto e trascina** per segnare più giorni insieme. Weekend e festivi restano liberi.", "**Press and drag** to mark several days at once. Weekends and holidays stay free."),
@@ -567,11 +580,11 @@ if __name__ == "__main__":
         ("Quanto tempo hai da parte, da dove viene e quando scade.", "How much time you have put aside, where it comes from and when it expires."),
         [
             ("**Il saldo.** Ricalcolato da zero a ogni modifica, da tutte le tue giornate.", "**The balance.** Worked out from scratch at every change, from all your days."),
-            ("**Scorri il grafico col dito:** il numero grande diventa il saldo di quel giorno.", "**Slide a finger on the chart:** the big number turns into the balance of that day."),
+            ("**Il grafico** parte dall'ultima volta che le ore sono scadute. Scorrilo col dito: il numero grande diventa il saldo di quel giorno.", "**The chart** starts from the last time your hours expired. Slide a finger on it: the big number turns into the balance of that day."),
             ("**Allinea il saldo** a quello aziendale, o aggiungi uno straordinario approvato.", "**Match the balance** to your company's, or add approved overtime."),
             ("**Le scadenze.** Quante ore, quando, e quanti giorni in sede ti servono per usarle.", "**The deadlines.** How many hours, when, and how many office days it takes to use them."),
         ],
-        bank_screen, 600, [("l", 86, 186), ("r", 209, 276), ("r", 388, 504), ("l", 32, 577)],
+        bank_screen, 600, [("l", 86, 186), ("r", 333, 280), ("r", 388, 504), ("l", 32, 577)],
         ("Più sotto: ferie e permessi, reperibilità, tutti i movimenti.", "Further down: vacation and leave, on-call hours, every movement."),
         SKY + AREA,
     )

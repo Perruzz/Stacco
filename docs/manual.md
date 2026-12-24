@@ -59,6 +59,7 @@ What the ring says:
 | Sand | The break |
 | Sun (moon at night) | You, now. When it is back at the top, you can leave |
 | Golden second lap | Extra minutes, past your time: a full lap is an hour, and from the second hour it gets wider |
+| Red lap, the other way round | Once the day is over, the minutes missing: same scale |
 
 Under the dial, choose which exit you want to see: **Standard**, or **With hour bank**, that is how early you can go using the hours you have put aside.
 
@@ -85,7 +86,7 @@ Under the dial, choose which exit you want to see: **Standard**, or **With hour 
   <img src="screenshots/en/select.webp" width="30%" alt="Four days selected, about to become vacation">
 </p>
 
-**Read the month.** A ring is a day at the office: full when you worked the hours due, with the minutes gained or lost under it. The golden arc around it is the extra time: a full lap is an hour, and from the second hour it gets wider. A coloured ribbon is another kind of day: remote work, business trip, vacation, sick leave, holiday.
+**Read the month.** A ring is a day at the office: full when you worked the hours due, with the minutes gained or lost under it. The golden arc around it is the extra time: a full lap is an hour, and from the second hour it gets wider. The red arc, the other way round, is the time missing, on the same scale: a single minute short leaves the ring open. A coloured ribbon is another kind of day: remote work, business trip, vacation, sick leave, holiday.
 
 **One day.** Tap it to correct its stamps, add leave or a note, change the kind of day.
 
@@ -104,7 +105,7 @@ Under the dial, choose which exit you want to see: **Standard**, or **With hour 
 
 **The balance** is the big number. Stacco works it out from scratch every time, from all your days: correct a time from a month ago and everything follows.
 
-**The chart** answers to your finger: the big number turns into the balance of that day.
+**The chart** goes from the start of the expiry period to today. If hours expire every quarter, on 24 December it starts from 1 October, and on 1 January it starts again from zero. If they never expire, it shows the last 12 months. Slide a finger on it: the big number turns into the balance of that day.
 
 | To… | Tap |
 | --- | --- |

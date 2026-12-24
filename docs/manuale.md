@@ -59,6 +59,7 @@ Che cosa dice l'anello:
 | Sabbia | La pausa |
 | Sole (luna di notte) | Tu, adesso. Quando torna in cima puoi staccare |
 | Secondo giro dorato | I minuti in più, oltre l'orario: un giro intero vale un'ora, dalla seconda ora si allarga |
+| Giro rosso, al contrario | A giornata finita, i minuti che mancano: stessa misura |
 
 Sotto la ghiera scegli quale uscita vuoi vedere: **Standard**, oppure **Con banca ore**, cioè quanto prima puoi andare via usando le ore che hai da parte.
 
@@ -85,7 +86,7 @@ Sotto la ghiera scegli quale uscita vuoi vedere: **Standard**, oppure **Con banc
   <img src="screenshots/it/select.webp" width="30%" alt="Quattro giorni selezionati da segnare come ferie">
 </p>
 
-**Leggere il mese.** Un anello è un giorno in sede: pieno se hai fatto le ore dovute, con sotto i minuti guadagnati o persi. L'arco dorato che gli gira intorno è il tempo in più: un giro intero vale un'ora, dalla seconda ora si allarga. Un nastro colorato è un altro tipo di giornata: smart working, trasferta, ferie, malattia, festività.
+**Leggere il mese.** Un anello è un giorno in sede: pieno se hai fatto le ore dovute, con sotto i minuti guadagnati o persi. L'arco dorato che gli gira intorno è il tempo in più: un giro intero vale un'ora, dalla seconda ora si allarga. L'arco rosso, nel verso opposto, è il tempo che manca, con la stessa misura: basta un minuto in meno e l'anello resta aperto. Un nastro colorato è un altro tipo di giornata: smart working, trasferta, ferie, malattia, festività.
 
 **Un giorno.** Toccalo per correggere le timbrature, aggiungere un permesso o una nota, cambiare tipo di giornata.
 
@@ -104,7 +105,7 @@ Sotto la ghiera scegli quale uscita vuoi vedere: **Standard**, oppure **Con banc
 
 **Il saldo** è il numero grande. Stacco lo ricalcola da zero ogni volta, partendo da tutte le tue giornate: se correggi un orario di un mese fa, torna tutto.
 
-**Il grafico** si scorre col dito: il numero grande diventa il saldo di quel giorno.
+**Il grafico** va dall'inizio del periodo di scadenza a oggi. Se le ore scadono ogni trimestre, il 24 dicembre parte dal 1° ottobre, e il 1° gennaio ricomincia da zero. Se non scadono mai, mostra gli ultimi 12 mesi. Scorrilo col dito: il numero grande diventa il saldo di quel giorno.
 
 | Per… | Tocca |
 | --- | --- |
