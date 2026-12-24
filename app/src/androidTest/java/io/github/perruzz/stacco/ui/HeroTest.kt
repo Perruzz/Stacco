@@ -121,6 +121,25 @@ class HeroTest {
     }
 
     @Test
+    fun ofAFewQuickTapsNoneIsLost() {
+        show({ at(15, 37, worked) })
+        rule.mainClock.autoAdvance = false
+        // Closer to each other than the time the dial takes to turn by a minute.
+        repeat(6) {
+            rule.onNode(hasContentDescription("+1 min")).performSemanticsAction(SemanticsActions.OnClick)
+            rule.mainClock.advanceTimeBy(32)
+        }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("+6 min").assertExists()
+        repeat(2) {
+            rule.onNode(hasContentDescription("−1 min")).performSemanticsAction(SemanticsActions.OnClick)
+            rule.mainClock.advanceTimeBy(32)
+        }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("+4 min").assertExists()
+    }
+
+    @Test
     fun leftAloneTheDialGoesBackToNow() {
         show({ at(16, 50, worked) })
         rule.mainClock.autoAdvance = false

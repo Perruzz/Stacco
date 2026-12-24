@@ -182,6 +182,8 @@ class AdaptiveLayoutTest {
             rule.waitForIdle()
             val rows = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
             assertEquals(4, rows.size)
+            // The time beside the name, and no room kept for it underneath: in 3.1.0 the rows took 68dp.
+            if (scale == 1f) assertTrue("${rows[0].height / rule.density.density}dp", rows[0].height <= 58 * rule.density.density)
             // Every row as tall as the tallest, so the circles, in the middle of their rows, are evenly spaced.
             rows.forEach { assertEquals("at $scale", rows[0].height, it.height, 0.5f) }
             val gaps = rows.map { it.center.y }.zipWithNext { above, below -> below - above }

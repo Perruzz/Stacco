@@ -205,6 +205,7 @@ fun StampDial(
         dragging = false
         lastTouch = System.nanoTime()
         val settled = ((finger[0] / DEG_PER_MINUTE).roundToInt().coerceIn(MIN_OFFSET, MAX_OFFSET)) * DEG_PER_MINUTE
+        finger[0] = settled
         scope.launch { rotation.animateTo(settled, spring(dampingRatio = 0.6f, stiffness = 420f)) }
     }
 
@@ -217,12 +218,19 @@ fun StampDial(
         returnHome()
     }
 
-    fun nudge(minutes: Int) {
+    fun turnTo(minutes: Int) {
         returning = false
         userTurning = true
         lastTouch = System.nanoTime()
-        val target = ((offset + minutes).coerceIn(MIN_OFFSET, MAX_OFFSET)) * DEG_PER_MINUTE
+        finger[0] = minutes.coerceIn(MIN_OFFSET, MAX_OFFSET) * DEG_PER_MINUTE
+        val target = finger[0]
         scope.launch { rotation.animateTo(target, spring(dampingRatio = 0.7f, stiffness = 500f)) }
+    }
+
+    /** From where the last tap is taking it, not from where it has got to: of a few quick taps none is lost. */
+    fun nudge(minutes: Int) {
+        val from = if (rotation.isRunning && !returning) finger[0] else rotation.value
+        turnTo((from / DEG_PER_MINUTE).roundToInt() + minutes)
     }
 
     val c = StaccoTheme.colors
@@ -261,7 +269,7 @@ fun StampDial(
                     steps = MAX_OFFSET - MIN_OFFSET - 1,
                 )
                 setProgress(label = adjustLabel) { value ->
-                    nudge(value.roundToInt() - offset)
+                    turnTo(value.roundToInt())
                     true
                 }
             },

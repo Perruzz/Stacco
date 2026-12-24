@@ -41,8 +41,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.node.LayoutModifierNode
@@ -55,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.perruzz.stacco.ui.theme.CardTitle
@@ -237,26 +241,52 @@ fun TextAndValue(modifier: Modifier = Modifier, gap: Dp = 8.dp, oneLine: Boolean
             Box { value() }
         },
         modifier = modifier.fillMaxWidth(),
-    ) { (textPart, valuePart), constraints ->
+        measurePolicy = remember(gap, oneLine) { BesideOrUnder(gap, oneLine) },
+    )
+}
+
+private class BesideOrUnder(private val gap: Dp, private val oneLine: Boolean) : MeasurePolicy {
+
+    /** The width the text cannot do without, to have the value beside it. */
+    private fun needed(text: IntrinsicMeasurable): Int =
+        if (oneLine) text.maxIntrinsicWidth(Constraints.Infinity) else text.minIntrinsicWidth(Constraints.Infinity)
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val (textPart, valuePart) = measurables
         val width = constraints.maxWidth
         val end = valuePart.measure(Constraints(maxWidth = width))
         val room = width - end.width - gap.roundToPx()
-        val needed = if (oneLine) textPart.maxIntrinsicWidth(Constraints.Infinity) else textPart.minIntrinsicWidth(Constraints.Infinity)
-        if (room >= needed) {
+        if (room >= needed(textPart)) {
             val start = textPart.measure(Constraints(maxWidth = room))
             val height = maxOf(start.height, end.height)
-            layout(width, height) {
+            return layout(width, height) {
                 start.place(0, (height - start.height) / 2)
                 end.place(width - end.width, (height - end.height) / 2)
             }
-        } else {
-            val start = textPart.measure(Constraints(maxWidth = width))
-            layout(width, start.height + end.height) {
-                start.place(0, 0)
-                end.place(width - end.width, start.height)
-            }
+        }
+        val start = textPart.measure(Constraints(maxWidth = width))
+        return layout(width, start.height + end.height) {
+            start.place(0, 0)
+            end.place(width - end.width, start.height)
         }
     }
+
+    // Asked only how tall it would be (the rows of the timeline are as tall as the tallest), it answers
+    // as it is laid out: left to the default, the value took the whole width and always went under.
+    private fun Density.heightAt(measurables: List<IntrinsicMeasurable>, width: Int): Int {
+        val (textPart, valuePart) = measurables
+        val end = valuePart.maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(width)
+        val room = width - end - gap.roundToPx()
+        return if (room >= needed(textPart)) {
+            maxOf(textPart.minIntrinsicHeight(room), valuePart.minIntrinsicHeight(end))
+        } else {
+            textPart.minIntrinsicHeight(width) + valuePart.minIntrinsicHeight(width)
+        }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int = heightAt(measurables, width)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int = heightAt(measurables, width)
 }
 
 /** The title of a card, with something small beside it (a switch between ranges, a button). */
