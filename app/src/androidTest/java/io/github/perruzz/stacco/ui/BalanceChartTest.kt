@@ -1,0 +1,135 @@
+package io.github.perruzz.stacco.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.perruzz.stacco.ui.bank.BalanceChart
+import io.github.perruzz.stacco.ui.bank.Trend
+import io.github.perruzz.stacco.ui.theme.StaccoTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+
+/**
+ * The cursor of the hour bank's chart, as drawn: under the finger wherever it goes, and gone from
+ * there once the finger lifts. Places are shares of the width of the chart, from 0 to 1.
+ */
+@RunWith(AndroidJUnit4::class)
+class BalanceChartTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    // The balance is low but on the last day: elsewhere only the cursor's line gets to the top of the chart.
+    private val today = LocalDate.of(2026, 12, 16)
+    private val trend = Trend(
+        days = List(DAYS) { today.minusDays(DAYS - 1L - it) },
+        balances = List(DAYS) { if (it == DAYS - 1) 600 else 60 + it },
+    )
+    private var looked by mutableStateOf<Int?>(null)
+
+    private val chart get() = rule.onNodeWithTag("chart")
+
+    private fun show() {
+        rule.setContent {
+            StaccoTheme(darkTheme = false) {
+                // In a layer of its own, like every card of the screen.
+                Box(Modifier.fillMaxWidth().background(Color.White).graphicsLayer {}.testTag("chart")) {
+                    BalanceChart(trend, looked, onLook = { looked = it })
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    /** A finger that comes down and rests on the chart: from then on it reads it. */
+    private fun rest(x: Float) {
+        chart.performTouchInput { down(Offset(width * x, centerY)) }
+        rule.mainClock.advanceTimeBy(300)
+    }
+
+    private fun move(x: Float) = chart.performTouchInput { moveTo(Offset(width * x, centerY)) }
+
+    /** Where the line of the cursor is, null without one: whatever is drawn along the top of the chart. */
+    private fun cursor(): Float? {
+        rule.waitForIdle()
+        val pixels = chart.captureToImage().toPixelMap()
+        val y = with(rule.density) { 3.dp.roundToPx() }
+        val line = (0 until pixels.width).filter { pixels[it, y].green < 0.97f }
+        return if (line.isEmpty()) null else (line.average().toFloat() + 0.5f) / pixels.width
+    }
+
+    /** It stops on the day nearest to the finger, so at most half a day away from it. */
+    private fun assertCursorUnder(x: Float) {
+        val at = cursor()
+        assertNotNull("no cursor with the finger at $x", at)
+        assertEquals("the cursor and the finger", x, at!!, 0.5f / (DAYS - 1))
+    }
+
+    @Test
+    fun theCursorFollowsTheFinger() {
+        show()
+        assertNull(cursor())
+        rest(0.2f)
+        assertCursorUnder(0.2f)
+        // On to the right, a day at a time and more, then back.
+        for (x in listOf(0.24f, 0.3f, 0.55f, 0.8f, 0.4f)) {
+            move(x)
+            assertCursorUnder(x)
+        }
+    }
+
+    @Test
+    fun theCursorGlidesFromADayToAnother() {
+        show()
+        rest(0.3f)
+        assertCursorUnder(0.3f)
+        rule.mainClock.autoAdvance = false
+        move(0.5f)
+        rule.mainClock.advanceTimeBy(48)
+        val onItsWay = cursor()!!
+        assertTrue("on its way from 0.3 to 0.5: $onItsWay", onItsWay in 0.32f..0.48f)
+        rule.mainClock.advanceTimeBy(500)
+        assertCursorUnder(0.5f)
+    }
+
+    @Test
+    fun onceTheFingerLiftsTheCursorFadesOnTheLastDayRead() {
+        show()
+        rest(0.2f)
+        move(0.6f)
+        assertCursorUnder(0.6f)
+        rule.mainClock.autoAdvance = false
+        chart.performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(80)
+        assertCursorUnder(0.6f)
+        rule.mainClock.advanceTimeBy(400)
+        assertNull(cursor())
+        assertNull(looked)
+    }
+
+    private companion object {
+        const val DAYS = 31
+    }
+}

@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,6 +116,7 @@ import io.github.perruzz.stacco.ui.components.DialogFor
 import io.github.perruzz.stacco.ui.theme.HeroNumber
 import io.github.perruzz.stacco.ui.theme.HeroUnit
 import io.github.perruzz.stacco.ui.theme.Motion
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -343,7 +345,7 @@ private fun rulesSummary(expiry: String, negative: Boolean): String {
 }
 
 /** The balance at the end of each day of the period, the last one today. */
-private class Trend(val days: List<LocalDate>, val balances: List<Int>) {
+internal class Trend(val days: List<LocalDate>, val balances: List<Int>) {
     val empty: Boolean get() = balances.size < 2
 }
 
@@ -416,7 +418,7 @@ private fun curveOf(trend: Trend): Curve {
  * month into three without starting over, and a finger along it reads each day, with a tick a day.
  */
 @Composable
-private fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, modifier: Modifier = Modifier) {
+internal fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, modifier: Modifier = Modifier) {
     if (trend.empty) {
         Text(
             stringResource(R.string.bank_chart_empty),
@@ -450,8 +452,10 @@ private fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mod
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(1400, delayMillis = 120, easing = Motion.Travel)) }
     val touch by animateFloatAsState(if (looked != null) 1f else 0f, tween(180), label = "chart-touch")
-    val lastLook = remember { intArrayOf(trend.days.lastIndex) }
-    if (looked != null) lastLook[0] = looked
+    // Where the cursor is, in days: a state, so that the chart draws itself again whenever it moves,
+    // and read only while drawing, so that moving it takes nothing more than that.
+    val cursor = remember { Animatable(trend.days.lastIndex.toFloat()) }
+    val scope = rememberCoroutineScope()
     val look by rememberUpdatedState(onLook)
     val count = trend.days.size
     val main = if (trend.balances.last() < 0) c.negative else c.positive
@@ -471,9 +475,13 @@ private fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mod
                     fun read(x: Float) {
                         val now = ((x - pad) / (size.width - 2 * pad) * (count - 1)).roundToInt().coerceIn(0, count - 1)
                         if (now == day) return
-                        if (day >= 0) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                        val landing = day < 0
+                        if (!landing) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                         day = now
                         look(now)
+                        // It shows up under the finger, then glides from day to day; when the finger
+                        // lifts it stays, and fades, on the last one.
+                        scope.launch { if (landing) cursor.snapTo(now.toFloat()) else cursor.animateTo(now.toFloat(), CursorSpring) }
                     }
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -531,7 +539,6 @@ private fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mod
                 drawPath(line, main.copy(alpha = 1f - 0.4f * touch), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
 
-            val seat = lastLook[0].coerceIn(0, count - 1).toFloat() / (count - 1)
             fun pointAt(share: Float): Offset {
                 val at = share * (SAMPLES - 1)
                 val a = at.toInt().coerceAtMost(SAMPLES - 2)
@@ -542,7 +549,8 @@ private fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mod
             drawCircle(main.copy(alpha = 0.22f * (1f - touch)), radius = 10.dp.toPx(), center = head)
             drawCircle(main.copy(alpha = 1f - 0.5f * touch), radius = 5.dp.toPx(), center = head)
             if (touch > 0f) {
-                val at = pointAt(seat)
+                // Within the chart, wherever the spring or a shorter period may take it.
+                val at = pointAt((cursor.value / (count - 1)).coerceIn(0f, 1f))
                 clipRect(right = at.x) { drawPath(line, main, alpha = touch, style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
                 drawLine(ink.copy(alpha = 0.35f * touch), Offset(at.x, 0f), Offset(at.x, size.height), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
                 drawCircle(main.copy(alpha = 0.25f * touch), radius = 15.dp.toPx() * touch, center = at)
@@ -559,6 +567,9 @@ private fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mod
 }
 
 private val CHART_PAD = 20.dp
+
+/** Stiffer than [Motion.snappy], which leaves the cursor two days behind a finger going at a normal pace. */
+private val CursorSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 2500f)
 
 /** The office days left before the hours expire, one dot each: the filled ones are those it takes to use them. */
 @Composable
