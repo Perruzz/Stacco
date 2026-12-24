@@ -2,6 +2,7 @@ package io.github.perruzz.stacco.ui.today
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -64,6 +65,7 @@ import io.github.perruzz.stacco.domain.WhatIf
 import io.github.perruzz.stacco.ui.Landing
 import io.github.perruzz.stacco.ui.LocalSkyStage
 import io.github.perruzz.stacco.ui.components.DayRing
+import io.github.perruzz.stacco.ui.components.GOLDEN_TURNS
 import io.github.perruzz.stacco.ui.components.Pill
 import io.github.perruzz.stacco.ui.components.RingHead
 import io.github.perruzz.stacco.ui.components.RingMarker
@@ -71,6 +73,9 @@ import io.github.perruzz.stacco.ui.components.RingSpan
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.Segments
 import io.github.perruzz.stacco.ui.components.StampDial
+import io.github.perruzz.stacco.ui.components.goldenTurns
+import io.github.perruzz.stacco.ui.components.lastWhile
+import io.github.perruzz.stacco.ui.components.waitTurn
 import io.github.perruzz.stacco.ui.theme.HeroNumber
 import io.github.perruzz.stacco.ui.theme.HeroUnit
 import io.github.perruzz.stacco.ui.theme.Motion
@@ -102,7 +107,7 @@ internal data class RingDay(
     val breakSpan: Pair<Float, Float>?,
     /** The other exit (with the hour bank, or the standard one), when it comes first. */
     val marker: Float?,
-    /** Time past the exit, as a share of an hour. */
+    /** Time past the exit as golden turns, an hour each. */
     val lap: Float,
 )
 
@@ -112,9 +117,12 @@ internal fun ringOf(s: TodaySnapshot, stage: DayStage): RingDay {
     val p = s.projection
     // Once the day is over the ring measures what was due, whatever exit was aimed at.
     val end = (if (stage == DayStage.DONE) p.standardExit else s.targetExit) ?: return empty
+    val result = p.result
+    // In after the end of the shift: there is no way from the entry to the exit to walk.
+    if (end <= entry && p.required > 0) return empty.copy(progress = if (result != null) (result.worked.toFloat() / result.required).coerceIn(0f, 1f) else 0f)
     val now = s.record.exit?.times(60) ?: s.nowSeconds
-    if (stage == DayStage.EXTRA || end <= entry) return empty.copy(progress = if (stage == DayStage.DONE) 1f else 0f)
-    val length = (end - entry) * 60f
+    // On a day off nothing is due: the ring is closed from the start and every minute goes past it.
+    val length = ((end - entry) * 60f).coerceAtLeast(1f)
     fun share(seconds: Int) = ((seconds - entry * 60) / length)
     val out = s.record.breakOut
     val back = s.record.breakIn
@@ -125,10 +133,16 @@ internal fun ringOf(s: TodaySnapshot, stage: DayStage): RingDay {
     }
     val other = if (s.data.notifications.exitTarget == ExitTarget.STANDARD) p.bankExit else p.standardExit
     return RingDay(
-        progress = share(now).coerceIn(0f, 1f),
+        // A finished day closes the ring when it closes the bank's account, as on the calendar: the
+        // rounding of the stamps and a shift begun early make the exit alone say something else.
+        progress = (if (result != null) 1f + minOf(0, result.delta) * 60f / length else share(now)).coerceIn(0f, 1f),
         breakSpan = span?.takeIf { it.second > it.first },
         marker = other?.takeIf { stage != DayStage.DONE && it in (entry + 1) until end }?.let { share(it * 60) },
-        lap = ((now - end * 60) / 3600f).coerceIn(0f, 1f),
+        lap = when {
+            result != null -> goldenTurns(result.delta)
+            s.recovering -> 0f
+            else -> ((now - end * 60) / 3600f).coerceIn(0f, GOLDEN_TURNS)
+        },
     )
 }
 
@@ -269,7 +283,7 @@ private fun readyLine(s: TodaySnapshot): String {
 internal fun WorkingHero(
     s: TodaySnapshot,
     sun: SunTimes,
-    onStamp: (StampSlot, Int) -> Unit,
+    onStamp: (StampSlot, Int) -> Boolean,
     onTarget: (ExitTarget) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -327,7 +341,7 @@ private fun HeroWords(says: Says, modifier: Modifier = Modifier) {
             contentKey = { it is Says.Words },
             transitionSpec = {
                 (fadeIn(tween(420, delayMillis = 90)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = 260f), initialScale = 0.9f)) togetherWith
-                    (fadeOut(tween(170)) + scaleOut(tween(220), targetScale = 1.06f))
+                    (fadeOut(tween(170)) + scaleOut(tween(220), targetScale = 1.06f)) using SizeTransform(clip = false)
             },
             contentAlignment = Alignment.Center,
             label = "hero-says",
@@ -374,7 +388,7 @@ private fun Line(kind: Any, text: String, style: androidx.compose.ui.text.TextSt
         targetState = kind to text,
         contentKey = { it.first },
         transitionSpec = {
-            (fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320)) { it / 2 }) togetherWith fadeOut(tween(120))
+            (fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320)) { it / 2 }) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false)
         },
         contentAlignment = Alignment.Center,
         label = "hero-line",
@@ -384,18 +398,19 @@ private fun Line(kind: Any, text: String, style: androidx.compose.ui.text.TextSt
 }
 
 @Composable
-private fun Instrument(s: TodaySnapshot, stage: DayStage, sun: SunTimes, size: Dp, onStamp: (StampSlot, Int) -> Unit, onTurn: (Int) -> Unit) {
+private fun Instrument(s: TodaySnapshot, stage: DayStage, sun: SunTimes, size: Dp, onStamp: (StampSlot, Int) -> Boolean, onTurn: (Int) -> Unit) {
     val c = StaccoTheme.colors
     val dark = StaccoTheme.dark
     val sky = LocalSkyStage.current
     val ring = ringOf(s, stage)
     val night = sun.isNight((s.nowMinutes % 1440) / 60f)
-    val closed = stage == DayStage.DONE && ring.progress >= 0.999f
+    // Not with stamps that do not add up: that day is still to be put right.
+    val closed = stage == DayStage.DONE && ring.progress >= 0.999f && s.projection.result != null
     val leaf = remember { Animatable(if (closed) 1f else 0f) }
     LaunchedEffect(closed) {
         if (closed) {
             // The ring closes first, then the leaf comes out of it.
-            if (leaf.value < 1f) kotlinx.coroutines.delay(700)
+            if (leaf.value < 1f) waitTurn(700)
             leaf.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 170f))
         } else {
             leaf.animateTo(0f, tween(200))
@@ -406,10 +421,13 @@ private fun Instrument(s: TodaySnapshot, stage: DayStage, sun: SunTimes, size: D
         DayStage.OVERTIME -> listOf(if (dark) Color(0xFF2AA67B) else Color(0xFF17805C), c.gold)
         else -> if (dark) listOf(Color(0xFF1E8F69), Color(0xFF8FEDC4)) else listOf(Color(0xFF0E6E50), Color(0xFF4CC595))
     }
+    // It turns to gold, and back, in the time the sun takes to get there.
+    val tail by animateColorAsState(trail.first(), tween(700), label = "trail-start")
+    val tip by animateColorAsState(trail.last(), tween(700), label = "trail-end")
     val inset = with(LocalDensity.current) { 15.dp.toPx() }
     DayRing(
         progress = ring.progress,
-        colors = trail,
+        colors = listOf(tail, tip),
         trackColor = c.groove,
         thickness = 10.dp,
         inset = 15.dp,
@@ -422,7 +440,7 @@ private fun Instrument(s: TodaySnapshot, stage: DayStage, sun: SunTimes, size: D
             DayStage.BREAK -> RingHead.DOT
             else -> if (night) RingHead.MOON else RingHead.SUN
         },
-        lap = if (stage == DayStage.EXTRA) 0f else ring.lap,
+        lap = ring.lap,
         leaf = { leaf.value },
         modifier = Modifier
             .size(size)
@@ -446,8 +464,10 @@ private fun Instrument(s: TodaySnapshot, stage: DayStage, sun: SunTimes, size: D
             contentAlignment = Alignment.Center,
             label = "dial-slot",
         ) { slot ->
+            val current = slot == s.nextSlot
+            val then = lastWhile(current, stage)
             if (slot == null) {
-                DoneCenter(s, Modifier.size(size))
+                DoneCenter(lastWhile(current, s), Modifier.size(size))
             } else {
                 val lunch = slot == StampSlot.BREAK_OUT || slot == StampSlot.BREAK_IN
                 StampDial(
@@ -457,12 +477,12 @@ private fun Instrument(s: TodaySnapshot, stage: DayStage, sun: SunTimes, size: D
                     nowLabel = stringResource(R.string.dial_now),
                     face = when {
                         lunch -> c.breakFace
-                        stage == DayStage.OVERTIME -> c.goFace
+                        then == DayStage.OVERTIME -> c.goFace
                         else -> c.workFace
                     },
                     size = size,
                     inset = 27.dp,
-                    inviting = stage == DayStage.READY || stage == DayStage.OVERTIME,
+                    inviting = then == DayStage.READY || then == DayStage.OVERTIME,
                     onTurn = onTurn,
                     onStamp = { minutes -> onStamp(slot, minutes) },
                 )
@@ -507,7 +527,12 @@ private fun Caption(s: TodaySnapshot) {
         else -> momentOf(s)?.let { stringResource(it.text) }
     }
     AnimatedVisibility(text != null, enter = fadeIn(tween(400)) + expandVertically(Motion.gentle()), exit = fadeOut(tween(160)) + shrinkVertically(Motion.gentle())) {
-        AnimatedContent(text.orEmpty(), transitionSpec = { fadeIn(tween(300, delayMillis = 80)) togetherWith fadeOut(tween(120)) }, label = "caption") { shown ->
+        AnimatedContent(
+            lastWhile(text != null, text).orEmpty(),
+            transitionSpec = { fadeIn(tween(300, delayMillis = 80)) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) },
+            contentAlignment = Alignment.TopCenter,
+            label = "caption",
+        ) { shown ->
             Text(
                 shown,
                 style = MaterialTheme.typography.bodyMedium,
@@ -523,11 +548,11 @@ private fun Caption(s: TodaySnapshot) {
 
 /** The stamp of the other path: out without a break, or a break when none was planned. */
 @Composable
-private fun Alternative(s: TodaySnapshot, onStamp: (StampSlot, Int) -> Unit) {
+private fun Alternative(s: TodaySnapshot, onStamp: (StampSlot, Int) -> Boolean) {
     val alternative = s.alternativeSlot
     AnimatedVisibility(alternative != null, enter = fadeIn() + expandVertically(Motion.gentle()), exit = fadeOut() + shrinkVertically(Motion.gentle())) {
-        val alt = alternative ?: StampSlot.EXIT
-        TextButton(onClick = { onStamp(alt, s.nowMinutes) }, modifier = Modifier.padding(top = 4.dp)) {
+        val alt = lastWhile(alternative != null, alternative) ?: StampSlot.EXIT
+        TextButton(onClick = { if (alt == alternative) onStamp(alt, s.nowMinutes) }, modifier = Modifier.padding(top = 4.dp)) {
             Icon(alt.icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(if (alt == StampSlot.EXIT) R.string.stamp_skip_break else R.string.stamp_break_out))
@@ -542,7 +567,8 @@ private fun Targets(s: TodaySnapshot, stage: DayStage, onTarget: (ExitTarget) ->
     val standard = s.projection.standardExit
     val visible = stage in setOf(DayStage.WORKING, DayStage.BREAK, DayStage.OVERTIME) && bank != null && standard != null && bank != standard
     AnimatedVisibility(visible, enter = fadeIn() + expandVertically(Motion.gentle()), exit = fadeOut() + shrinkVertically(Motion.gentle())) {
-        val early = (bank ?: 0) < (standard ?: 0)
+        val (standardAt, bankAt) = lastWhile(visible, standard to bank)
+        val early = (bankAt ?: 0) < (standardAt ?: 0)
         Segments(
             options = listOf(ExitTarget.STANDARD, ExitTarget.BANK),
             selected = s.data.notifications.exitTarget,
@@ -552,8 +578,8 @@ private fun Targets(s: TodaySnapshot, stage: DayStage, onTarget: (ExitTarget) ->
                 .widthIn(max = 420.dp),
         ) { target ->
             when (target) {
-                ExitTarget.STANDARD -> "${stringResource(R.string.target_standard)} · ${Fmt.timeDay(standard)}"
-                ExitTarget.BANK -> "${stringResource(if (early) R.string.target_bank else R.string.target_recover)} · ${Fmt.timeDay(bank)}"
+                ExitTarget.STANDARD -> "${stringResource(R.string.target_standard)} · ${Fmt.timeDay(standardAt)}"
+                ExitTarget.BANK -> "${stringResource(if (early) R.string.target_bank else R.string.target_recover)} · ${Fmt.timeDay(bankAt)}"
             }
         }
     }

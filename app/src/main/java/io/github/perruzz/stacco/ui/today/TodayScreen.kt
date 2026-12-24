@@ -1,15 +1,20 @@
 package io.github.perruzz.stacco.ui.today
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -110,6 +115,8 @@ import io.github.perruzz.stacco.ui.components.StaccoDialog
 import io.github.perruzz.stacco.ui.components.TimePickerDialog
 import io.github.perruzz.stacco.ui.components.bouncyClickable
 import io.github.perruzz.stacco.ui.components.drawTrend
+import io.github.perruzz.stacco.ui.components.lastWhile
+import io.github.perruzz.stacco.ui.components.waitTurn
 import io.github.perruzz.stacco.ui.components.readableWidth
 import io.github.perruzz.stacco.ui.oncall.OnCallCard
 import io.github.perruzz.stacco.ui.oncall.RecoveryReminderCard
@@ -124,11 +131,15 @@ import io.github.perruzz.stacco.ui.theme.shiftColor
 import io.github.perruzz.stacco.ui.theme.shiftContainer
 import io.github.perruzz.stacco.ui.theme.sunTimes
 import io.github.perruzz.stacco.ui.util.Fmt
-import kotlinx.coroutines.delay
+import io.github.perruzz.stacco.ui.util.advice
+import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.Placeable
+import kotlin.math.roundToInt
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import io.github.perruzz.stacco.ui.util.quantityOf
 
 @Composable
 fun TodayScreen(viewModel: MainViewModel, onOpenTab: (MainTab) -> Unit) {
@@ -179,8 +190,9 @@ fun TodayScreen(viewModel: MainViewModel, onOpenTab: (MainTab) -> Unit) {
                 .verticalScroll(scroll)
                 .readableWidth()
                 .padding(start = 20.dp, end = 20.dp, top = top + 10.dp, bottom = bottom + 124.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // Each piece carries the gap above it: a card that goes takes its own away.
+            val under = Modifier.padding(top = GAP)
             var index = 0
             Appear(index++) { Header(s, greets = stage == null || (stage != DayStage.READY && stage != DayStage.DONE), onTypeClick = { choosingType = true }) }
 
@@ -188,7 +200,7 @@ fun TodayScreen(viewModel: MainViewModel, onOpenTab: (MainTab) -> Unit) {
             // Keeps the last day while the card animates away after the fix.
             var lastToFix by remember { mutableStateOf(toFix) }
             if (toFix != null) lastToFix = toFix
-            Appear(index++) {
+            Appear(index++, under) {
                 AnimatedVisibility(
                     visible = toFix != null,
                     enter = fadeIn(tween(400)) + expandVertically(spring(dampingRatio = 0.8f, stiffness = 300f)),
@@ -204,22 +216,22 @@ fun TodayScreen(viewModel: MainViewModel, onOpenTab: (MainTab) -> Unit) {
                 }
             }
 
-            val onCallCard: @Composable () -> Unit = {
-                if (onCall != null) {
+            val onCallCard: @Composable (TodaySnapshot) -> Unit = { day ->
+                day.onCall?.let { duty ->
                     OnCallCard(
-                        state = onCall,
-                        today = s.calendarDate,
+                        state = duty,
+                        today = day.calendarDate,
                         onStart = viewModel::startIntervention,
                         onStop = viewModel::stopIntervention,
                         onOpen = { onOpenTab(MainTab.BANK) },
                     )
                 }
             }
-            if (onCallFirst) Appear(index++) { onCallCard() }
+            Passing(onCallFirst, s, if (onCallFirst) index++ else index, onCallCard)
 
             // The hero steps back into the sky as the page comes up.
             Box(
-                Modifier
+                under
                     .onSizeChanged { heroEnd = (it.height * 0.36f).toInt() }
                     .graphicsLayer {
                         // Kept as a picture once the page moves: fading and shrinking it then takes one
@@ -233,52 +245,70 @@ fun TodayScreen(viewModel: MainViewModel, onOpenTab: (MainTab) -> Unit) {
                         transformOrigin = TransformOrigin(0.5f, 0.35f)
                     },
             ) {
-                when {
-                    s.isSmart -> SmartHero(s, hour, sun, onOffice = { viewModel.setDayType(s.date, if (s.scheduled) null else DayType.OFFICE) })
-                    s.isTravel -> RestingHero(Scene.TRAIN, stringResource(R.string.travel_title), stringResource(R.string.travel_body), hour, sun) {
-                        TextButton(onClick = { choosingType = true }) { Text(stringResource(R.string.away_change)) }
+                val stands = heroOf(s, working)
+                AnimatedContent(
+                    targetState = stands,
+                    // One place makes way for the other, and the page under them glides to its new height.
+                    // The new one shows from the start, faintly: its first drawing takes a while, and
+                    // half way there it would leave the page empty.
+                    transitionSpec = {
+                        (fadeIn(tween(420)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = 230f), initialScale = 0.9f)) togetherWith
+                            (fadeOut(tween(240, delayMillis = 70)) + scaleOut(tween(320), targetScale = 1.05f)) using SizeTransform(clip = false) { _, _ -> Motion.gentle() }
+                    },
+                    contentAlignment = Alignment.TopCenter,
+                    label = "hero",
+                ) { shown ->
+                    val day = lastWhile(shown == stands, s)
+                    when (shown) {
+                        HeroKind.SMART -> SmartHero(day, hour, sun, onOffice = { viewModel.setDayType(day.date, if (day.scheduled) null else DayType.OFFICE) })
+                        HeroKind.TRAVEL -> RestingHero(Scene.TRAIN, stringResource(R.string.travel_title), stringResource(R.string.travel_body), hour, sun) {
+                            TextButton(onClick = { choosingType = true }) { Text(stringResource(R.string.away_change)) }
+                        }
+                        HeroKind.VACATION, HeroKind.SICK, HeroKind.HOLIDAY -> AwayHero(day, hour, sun, onChange = { choosingType = true })
+                        HeroKind.REST -> RestHero(day, hour, sun, onWork = { viewModel.stampAt(StampSlot.ENTRY, null) })
+                        HeroKind.DIAL -> WorkingHero(
+                            s = day,
+                            sun = sun,
+                            onStamp = viewModel::stampAt,
+                            onTarget = { target -> viewModel.updateData { it.copy(notifications = it.notifications.copy(exitTarget = target)) } },
+                        )
                     }
-                    s.isAway -> AwayHero(s, hour, sun, onChange = { choosingType = true })
-                    !working -> RestHero(s, hour, sun, onWork = { viewModel.stampAt(StampSlot.ENTRY, null) })
-                    else -> WorkingHero(
-                        s = s,
-                        sun = sun,
-                        onStamp = { slot, minutes -> viewModel.stampAt(slot, minutes) },
-                        onTarget = { target -> viewModel.updateData { it.copy(notifications = it.notifications.copy(exitTarget = target)) } },
-                    )
                 }
             }
 
-            if (working) {
-                Appear(index++) {
-                    StaccoCard {
-                        SectionLabel(stringResource(R.string.section_stamps))
-                        Spacer(Modifier.height(10.dp))
-                        StampTimeline(
-                            record = s.record,
-                            next = s.nextSlot,
-                            breakInfo = if (s.record.entry != null) s.projection.breakInfo else null,
-                            worked = s.projection.result?.worked,
-                            onEdit = { editing = it },
-                            showBreak = s.expectsBreak,
-                            counted = Rounding.counted(s.record, s.work.rounding),
+            Passing(working, s, if (working) index++ else index) { day ->
+                StaccoCard {
+                    SectionLabel(stringResource(R.string.section_stamps))
+                    Spacer(Modifier.height(10.dp))
+                    StampTimeline(
+                        record = day.record,
+                        next = day.nextSlot,
+                        breakInfo = if (day.record.entry != null) day.projection.breakInfo else null,
+                        worked = day.projection.result?.worked,
+                        onEdit = { editing = it },
+                        showBreak = day.expectsBreak,
+                        counted = Rounding.counted(day.record, day.work.rounding),
+                    )
+                    val deducted = day.projection.breakInfo.deducted
+                    val assumed = day.record.entry != null && day.record.breakOut == null && deducted > 0
+                    AnimatedVisibility(assumed) {
+                        Hint(
+                            icon = Icons.Rounded.LocalCafe,
+                            text = stringResource(R.string.stamps_break_assumed, Fmt.duration(lastWhile(assumed, deducted))),
                         )
-                        AnimatedVisibility(s.record.entry != null && s.record.breakOut == null && s.projection.breakInfo.deducted > 0) {
-                            Hint(
-                                icon = Icons.Rounded.LocalCafe,
-                                text = stringResource(R.string.stamps_break_assumed, Fmt.duration(s.projection.breakInfo.deducted)),
-                            )
-                        }
                     }
                 }
-                if (s.record.entry != null) Appear(index++) { SumCard(s) }
             }
-            if (onCall != null && onCall.onDuty && !onCallFirst) Appear(index++) { onCallCard() }
-            if (onCall != null && !onCall.onDuty && onCall.alert?.inWindow == true) {
-                Appear(index++) { RecoveryReminderCard(onCall, onOpen = { onOpenTab(MainTab.BANK) }) }
+            val summed = working && s.record.entry != null
+            Passing(summed, s, if (summed) index++ else index) { SumCard(it) }
+            val onCallBelow = onCall != null && onCall.onDuty && !onCallFirst
+            Passing(onCallBelow, s, if (onCallBelow) index++ else index, onCallCard)
+            val reminded = onCall != null && !onCall.onDuty && onCall.alert?.inWindow == true
+            Passing(reminded, s, if (reminded) index++ else index) { day ->
+                day.onCall?.let { RecoveryReminderCard(it, onOpen = { onOpenTab(MainTab.BANK) }) }
             }
-            Appear(index++) { BankSummaryCard(s, onOpen = { onOpenTab(MainTab.BANK) }) }
-            Appear(index++) {
+            Appear(index++, under) { BankSummaryCard(s, onOpen = { onOpenTab(MainTab.BANK) }) }
+            Appear(index++, under) {
                 AnimatedVisibility(
                     visible = supportDue,
                     enter = fadeIn(tween(500)) + expandVertically(spring(dampingRatio = 0.8f, stiffness = 300f)),
@@ -390,16 +420,50 @@ private fun defaultFor(slot: StampSlot, s: TodaySnapshot): Int? = when (slot) {
     else -> null
 }
 
+/** The room between a piece of Today and the next. */
+private val GAP = 14.dp
+
+/** What Today opens on: the dial, or the place to be on a day without stamps. */
+private enum class HeroKind { DIAL, SMART, TRAVEL, VACATION, SICK, HOLIDAY, REST }
+
+private fun heroOf(s: TodaySnapshot, working: Boolean): HeroKind = when {
+    s.isSmart -> HeroKind.SMART
+    s.isTravel -> HeroKind.TRAVEL
+    s.isAway -> when (s.type) {
+        DayType.VACATION -> HeroKind.VACATION
+        DayType.SICK -> HeroKind.SICK
+        else -> HeroKind.HOLIDAY
+    }
+    working -> HeroKind.DIAL
+    else -> HeroKind.REST
+}
+
+/**
+ * A card of Today that comes and goes with the day. Its room opens and closes with it, the gap above
+ * included, and as it goes it still says what it said.
+ */
+@Composable
+private fun Passing(visible: Boolean, s: TodaySnapshot, index: Int, content: @Composable (TodaySnapshot) -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(Motion.gentle(), clip = false),
+        exit = fadeOut(tween(200)) + shrinkVertically(Motion.gentle(), clip = false),
+    ) {
+        val day = lastWhile(visible, s)
+        Appear(index, Modifier.padding(top = GAP)) { content(day) }
+    }
+}
+
 /** Staggered entrance for the cards of a screen. */
 @Composable
-fun Appear(index: Int, content: @Composable () -> Unit) {
+fun Appear(index: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(45L * index)
+        waitTurn(45L * index)
         progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 200f))
     }
     Box(
-        Modifier.graphicsLayer {
+        modifier.graphicsLayer {
             alpha = progress.value.coerceIn(0f, 1f)
             translationY = (1f - progress.value) * 44.dp.toPx()
             val scale = 0.965f + 0.035f * progress.value
@@ -491,9 +555,9 @@ private fun MiniClock(s: TodaySnapshot, stage: DayStage?, visible: Boolean, onCl
         exit = slideOutVertically(tween(240)) { -it * 2 } + fadeOut(tween(200)),
     ) {
         val c = StaccoTheme.colors
-        val current = stage ?: DayStage.WORKING
-        val ring = ringOf(s, current)
-        val exit = s.targetExit
+        val (day, current) = lastWhile(shown, s to (stage ?: DayStage.WORKING))
+        val ring = ringOf(day, current)
+        val exit = day.targetExit
         val scheme = MaterialTheme.colorScheme
         Row(
             Modifier
@@ -515,11 +579,11 @@ private fun MiniClock(s: TodaySnapshot, stage: DayStage?, visible: Boolean, onCl
             ) {}
             Spacer(Modifier.width(10.dp))
             val number = when (current) {
-                DayStage.BREAK -> Fmt.duration((s.nowMinutes - (s.record.breakOut ?: s.nowMinutes)).coerceAtLeast(0))
-                DayStage.OVERTIME -> "+" + Fmt.duration((s.nowMinutes - (exit ?: s.nowMinutes)).coerceAtLeast(0))
-                DayStage.EXTRA -> Fmt.duration(s.projection.workedSoFar)
+                DayStage.BREAK -> Fmt.duration((day.nowMinutes - (day.record.breakOut ?: day.nowMinutes)).coerceAtLeast(0))
+                DayStage.OVERTIME -> "+" + Fmt.duration((day.nowMinutes - (exit ?: day.nowMinutes)).coerceAtLeast(0))
+                DayStage.EXTRA -> Fmt.duration(day.projection.workedSoFar)
                 // Whole minutes left, counting the one under way: it reads 1m until the exit.
-                else -> Fmt.duration((s.secondsTo(exit ?: s.nowMinutes) + 59).coerceAtLeast(0) / 60)
+                else -> Fmt.duration((day.secondsTo(exit ?: day.nowMinutes) + 59).coerceAtLeast(0) / 60)
             }
             RollingText(number, style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
             if (exit != null && current != DayStage.EXTRA) {
@@ -632,18 +696,13 @@ private fun SumCard(s: TodaySnapshot) {
         // The entry as the company counts it: with the rounding on, the sum adds up from there.
         val counted = Rounding.counted(s.record, s.work.rounding).entry ?: entry
         val withBreak = b.deducted > 0 || !b.assumed
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
+        SumLine {
             Term(Fmt.time(counted), stringResource(R.string.sum_entry), scheme.onSurface)
             Operator("+")
             Term(Fmt.duration(p.required), stringResource(R.string.sum_work), scheme.primary)
             if (withBreak) {
                 Operator("+")
-                Term(Fmt.duration(b.deducted), stringResource(R.string.sum_break), c.lunch)
+                Term(Fmt.duration(b.deducted), stringResource(R.string.sum_break), c.lunchInk)
             }
             Operator("=")
             Term(Fmt.timeDay(p.standardExit), stringResource(R.string.sum_exit), scheme.onSurface, strong = true)
@@ -704,6 +763,54 @@ private fun SumCard(s: TodaySnapshot) {
                 value = Fmt.timeDay(minimumExit),
                 supporting = stringResource(R.string.calc_minimum_sub, Fmt.duration(p.minimum)),
             )
+        }
+    }
+}
+
+/**
+ * The sum of the day, a term after the other: evenly spaced on one line or, with large fonts, on as
+ * many as it takes, each sign with the number after it and the result at the end of its line.
+ */
+@Composable
+private fun SumLine(content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val parts = measurables.map { it.measure(Constraints(maxWidth = width)) }
+        val near = 8.dp.roundToPx()
+        val taken = parts.sumOf { it.width }
+        if (taken + near * (parts.size - 1) <= width) {
+            val height = parts.maxOf { it.height }
+            return@Layout layout(width, height) {
+                val free = (width - taken).toFloat() / (parts.size - 1)
+                var x = 0f
+                for (part in parts) {
+                    part.place(x.roundToInt(), (height - part.height) / 2)
+                    x += part.width + free
+                }
+            }
+        }
+        // A number, then each sign with its own.
+        val groups = listOf(parts.take(1)) + parts.drop(1).chunked(2)
+        fun widthOf(group: List<Placeable>) = group.sumOf { it.width } + near * (group.size - 1)
+        val lines = mutableListOf(mutableListOf(groups.first()))
+        for (group in groups.drop(1)) {
+            val line = lines.last()
+            if (line.sumOf { widthOf(it) + near } + widthOf(group) <= width) line += group else lines += mutableListOf(group)
+        }
+        val heights = lines.map { line -> line.maxOf { group -> group.maxOf { it.height } } }
+        layout(width, heights.sum() + near * (lines.size - 1)) {
+            var y = 0
+            lines.forEachIndexed { l, line ->
+                var x = 0
+                for (group in line) {
+                    if (group === groups.last()) x = width - widthOf(group)
+                    for (part in group) {
+                        part.place(x, y + (heights[l] - part.height) / 2)
+                        x += part.width + near
+                    }
+                }
+                y += heights[l] + near
+            }
         }
     }
 }
@@ -779,7 +886,7 @@ private fun BankSummaryCard(s: TodaySnapshot, onOpen: () -> Unit) {
 private fun Sparkline(values: List<Int>, color: Color, modifier: Modifier = Modifier) {
     val drawn = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(350)
+        waitTurn(350)
         drawn.animateTo(1f, tween(1100, easing = Motion.Arrive))
     }
     Canvas(modifier) { drawTrend(values, color, drawn.value) }
@@ -795,12 +902,8 @@ fun AlertBanner(alert: BankAlert, modifier: Modifier = Modifier) {
             AlertRow(
                 icon = Icons.Rounded.HourglassBottom,
                 color = color,
-                title = stringResource(R.string.alert_expiry, Fmt.duration(alert.balance), Fmt.dayMonth(alert.expiry)),
-                body = when {
-                    alert.maxPerDay <= 0 -> stringResource(R.string.alert_expiry_no_flex)
-                    alert.atRisk -> pluralStringResource(R.plurals.alert_expiry_risk, alert.officeDaysLeft, alert.officeDaysLeft, Fmt.duration(alert.maxPerDay))
-                    else -> pluralStringResource(R.plurals.alert_expiry_plan, alert.daysNeeded, alert.daysNeeded, Fmt.duration(alert.maxPerDay), alert.officeDaysLeft)
-                },
+                title = pluralStringResource(R.plurals.alert_expiry, quantityOf(alert.balance), Fmt.duration(alert.balance), Fmt.dayMonth(alert.expiry)),
+                body = alert.advice(LocalResources.current),
                 modifier = modifier,
             )
         }
@@ -808,11 +911,7 @@ fun AlertBanner(alert: BankAlert, modifier: Modifier = Modifier) {
             icon = Icons.Rounded.Warning,
             color = c.negative,
             title = stringResource(R.string.alert_negative, Fmt.duration(-alert.balance), Fmt.dayMonth(alert.monthEnd)),
-            body = if (alert.officeDaysLeft > 0) {
-                pluralStringResource(R.plurals.alert_negative_plan, alert.officeDaysLeft, Fmt.duration(alert.perDay), alert.officeDaysLeft)
-            } else {
-                stringResource(R.string.alert_negative_last)
-            },
+            body = alert.advice(LocalResources.current),
             modifier = modifier,
         )
     }
@@ -917,7 +1016,7 @@ fun SmartQuota(used: Int, allowance: Int, period: SmartPeriod, month: YearMonth,
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (period == SmartPeriod.MONTH) {
-                    pluralStringResource(R.plurals.smart_quota_month, allowance, used, allowance, Fmt.monthName(month))
+                    Fmt.smooth(pluralStringResource(R.plurals.smart_quota_month, allowance, used, allowance, Fmt.monthName(month)))
                 } else {
                     pluralStringResource(R.plurals.smart_quota_week, allowance, used, allowance)
                 },
@@ -952,7 +1051,7 @@ private fun QuotaDot(index: Int, color: Color) {
     val shown by androidx.compose.animation.animateColorAsState(color, tween(300), label = "quota")
     val pop = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(160L + 28L * index)
+        waitTurn(160L + 28L * index)
         pop.animateTo(1f, Motion.bouncy())
     }
     Box(

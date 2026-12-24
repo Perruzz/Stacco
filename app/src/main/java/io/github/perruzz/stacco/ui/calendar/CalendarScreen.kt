@@ -17,7 +17,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Animatable as ColorAnimatable
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,7 +32,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -51,11 +49,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -77,7 +77,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +90,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -102,7 +107,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.domain.DayCalculator
@@ -118,12 +125,16 @@ import io.github.perruzz.stacco.ui.oncall.OnCallBadge
 import io.github.perruzz.stacco.ui.oncall.OnCallLegendEntry
 import io.github.perruzz.stacco.ui.oncall.OnCallMonthTile
 import io.github.perruzz.stacco.ui.oncall.RecoveryIcon
+import io.github.perruzz.stacco.ui.LiveDay
 import io.github.perruzz.stacco.ui.MainViewModel
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.SectionLabel
 import io.github.perruzz.stacco.ui.components.StaccoCard
+import io.github.perruzz.stacco.ui.components.TextAndValue
 import io.github.perruzz.stacco.ui.components.bouncyClickable
 import io.github.perruzz.stacco.ui.components.fitOneLine
+import io.github.perruzz.stacco.ui.components.goldenLap
+import io.github.perruzz.stacco.ui.components.goldenTurns
 import io.github.perruzz.stacco.ui.components.pressScale
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import io.github.perruzz.stacco.ui.theme.container
@@ -158,17 +169,21 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import io.github.perruzz.stacco.ui.components.AdaptiveRow
 import io.github.perruzz.stacco.ui.components.Pill
 import io.github.perruzz.stacco.ui.theme.Motion
 import io.github.perruzz.stacco.ui.today.DayBar
-import java.time.LocalTime
 import kotlin.math.PI
+import kotlin.math.floor
 import kotlin.math.sin
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
+import io.github.perruzz.stacco.ui.components.lastWhile
+import io.github.perruzz.stacco.data.replaceFile
+import io.github.perruzz.stacco.ui.theme.UNJOINED
 
 private const val PAGES = 241
 private const val CENTER = 120
@@ -178,7 +193,7 @@ fun CalendarScreen(viewModel: MainViewModel) {
     val dataState by viewModel.data.collectAsStateWithLifecycle()
     val data = dataState ?: return
     val today by viewModel.currentDate.collectAsStateWithLifecycle()
-    val todayShare by viewModel.dayShare.collectAsStateWithLifecycle()
+    val live by viewModel.liveDay.collectAsStateWithLifecycle()
     val baseMonth = remember { YearMonth.now() }
     val calendar = remember(data) { WorkCalendar.from(data) }
     val firstDow = remember { Engine.firstDayOfWeek() }
@@ -203,22 +218,24 @@ fun CalendarScreen(viewModel: MainViewModel) {
         if (uri != null && target != null) {
             scope.launch {
                 val csv = MonthCsv.build(data, target, csvLabels(context))
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) } != null }.getOrDefault(false)
-                }
+                val ok = withContext(Dispatchers.IO) { context.contentResolver.replaceFile(uri, csv) }
                 viewModel.notify(if (ok) R.string.export_month_done else R.string.backup_error)
             }
         }
     }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val month = baseMonth.plusMonths((pager.currentPage - CENTER).toLong())
+    // The month the calendar is going to, from the start: its name and its figures change as the grid
+    // sets off, not half way, where the work they take would stop it.
+    val month = baseMonth.plusMonths((pager.targetPage - CENTER).toLong())
 
     fun endSelection() {
         selecting = false
         picked = emptySet()
         dragAnchor = null
     }
+    // Back ends what is going on first: only then does it leave the calendar.
     BackHandler(enabled = selecting) { endSelection() }
+    BackHandler(enabled = painting) { painting = false }
 
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -249,10 +266,10 @@ fun CalendarScreen(viewModel: MainViewModel) {
                             label = "month",
                         ) { m -> MonthTitle(m) }
                         val glass = IconButtonDefaults.filledTonalIconButtonColors(containerColor = StaccoTheme.colors.card, contentColor = MaterialTheme.colorScheme.onSurface)
-                        FilledTonalIconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }, colors = glass) {
+                        FilledTonalIconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.targetPage - 1, animationSpec = MonthSpring) } }, colors = glass) {
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = stringResource(R.string.calendar_prev))
                         }
-                        FilledTonalIconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }, colors = glass) {
+                        FilledTonalIconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.targetPage + 1, animationSpec = MonthSpring) } }, colors = glass) {
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = stringResource(R.string.calendar_next))
                         }
                     }
@@ -262,7 +279,7 @@ fun CalendarScreen(viewModel: MainViewModel) {
                             icon = Icons.Rounded.Today,
                             color = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            onClick = { scope.launch { pager.animateScrollToPage(CENTER) } },
+                            onClick = { scope.launch { pager.animateScrollToPage(CENTER, animationSpec = MonthSpring) } },
                             modifier = Modifier.padding(top = 8.dp),
                         )
                     }
@@ -292,19 +309,39 @@ fun CalendarScreen(viewModel: MainViewModel) {
             }
 
             Appear(1) {
-                StaccoCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 16.dp)) {
+                StaccoCard(contentPadding = PaddingValues(horizontal = 10.dp - LAP_ROOM, vertical = 16.dp)) {
                     WeekdayHeader(firstDow)
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().animateContentSize(Motion.gentle()), verticalAlignment = Alignment.Top, pageSpacing = 14.dp) { page ->
+                    Spacer(Modifier.height(8.dp - LAP_ROOM))
+                    // Once the screen has settled the months on either side are made ready: composed only as
+                    // they come in, they took the time of their own arrival and the grid stood empty for it.
+                    var aside by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(Unit) {
+                        delay(1_100)
+                        aside = 1
+                    }
+                    val cell = dayCellHeight()
+                    HorizontalPager(
+                        state = pager,
+                        beyondViewportPageCount = aside,
+                        modifier = Modifier.fillMaxWidth().asTallAs(pager) { page ->
+                            val weeks = weeksOf(baseMonth.plusMonths((page - CENTER).toLong()), firstDow)
+                            LAP_ROOM + cell * weeks + WEEK_GAP * (weeks - 1)
+                        },
+                        verticalAlignment = Alignment.Top,
+                        pageSpacing = 14.dp - LAP_ROOM * 2,
+                    ) { page ->
                         val pageMonth = baseMonth.plusMonths((page - CENTER).toLong())
                         MonthGrid(
                             month = pageMonth,
                             data = data,
                             calendar = calendar,
                             today = today,
-                            todayShare = todayShare,
+                            live = live,
                             firstDow = firstDow,
-                            picked = picked,
+                            picks = Picks(picked.filterTo(mutableSetOf()) { YearMonth.from(it) == pageMonth }),
+                            lands = aside == 0,
+                            facing = page == pager.currentPage,
+                            gone = page != pager.settledPage,
                             clickLabel = if (selecting || painting) null else stringResource(R.string.a11y_day_open),
                             onDayClick = { date ->
                                 when {
@@ -344,7 +381,7 @@ fun CalendarScreen(viewModel: MainViewModel) {
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    Box(Modifier.padding(horizontal = 8.dp)) {
+                    Box(Modifier.padding(horizontal = 8.dp + LAP_ROOM)) {
                         if (calendar.isShiftMode) ShiftCounts(month, data, calendar) else MonthMix(month, data, calendar)
                     }
                     AnimatedVisibility(!selecting, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -370,7 +407,7 @@ fun CalendarScreen(viewModel: MainViewModel) {
                     exportLauncher.launch("stacco-$month.csv")
                 })
             }
-            Appear(3) { OfficeDaysList(month, data, calendar, onOpen = { selected = it }) }
+            Appear(3) { OfficeDaysList(month, data, calendar, live, onOpen = { selected = it }) }
         }
 
         AnimatedVisibility(
@@ -383,7 +420,8 @@ fun CalendarScreen(viewModel: MainViewModel) {
         ) {
             SelectionBar(
                 data = data,
-                picked = picked,
+                // The days are let go as the bar leaves: it goes with the ones it had.
+                picked = lastWhile(selecting, picked),
                 onApply = { type ->
                     viewModel.setDayTypes(picked, type)
                     endSelection()
@@ -408,7 +446,7 @@ fun CalendarScreen(viewModel: MainViewModel) {
 
 @Composable
 private fun WeekdayHeader(firstDow: DayOfWeek) {
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = LAP_ROOM)) {
         repeat(7) { i ->
             val dow = firstDow.plus(i.toLong())
             Text(
@@ -416,6 +454,9 @@ private fun WeekdayHeader(firstDow: DayOfWeek) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = fitOneLine(MaterialTheme.typography.labelMedium, min = 6.sp),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -431,13 +472,20 @@ private fun MonthTitle(month: YearMonth) {
             style = MaterialTheme.typography.displaySmall,
             maxLines = 1,
             softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = MaterialTheme.typography.displaySmall.fontSize),
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = MaterialTheme.typography.displaySmall.fontSize),
             modifier = Modifier.alignByBaseline().weight(1f, fill = false),
         )
         Spacer(Modifier.width(8.dp))
         Text(month.year.toString(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.alignByBaseline())
     }
 }
+
+/** The days picked in a month: the same ones are the same, and the months beside it are left alone. */
+@Immutable
+private data class Picks(val days: Set<LocalDate>)
+
+/** How the calendar goes to another month with its buttons: slowly enough to see it go by. */
+private val MonthSpring = spring<Float>(dampingRatio = 1f, stiffness = 170f)
 
 /** The room between two days of a week, and between two weeks. */
 private val DAY_GAP = 5.dp
@@ -446,15 +494,46 @@ private val WEEK_GAP = 5.dp
 /** The circle of a day. */
 private val DAY_RING = 36.dp
 
+/** The corner of a day's cell: its frame when picked, its ribbon and its ripple. */
+private val DAY_CORNER = 17.dp
+
+/** The golden lap goes past its cell by about two dp: room for it where the pages of the months end. */
+private val LAP_ROOM = 3.dp
+
+/** A day's number in its circle and a line under it, as tall as the fonts make it. */
+@Composable
+private fun dayCellHeight(): Dp = DAY_RING + 4.dp + with(LocalDensity.current) { 15.sp.toDp() }
+
+/** How many weeks [month] is spread over. */
+private fun weeksOf(month: YearMonth, firstDow: DayOfWeek): Int =
+    ((month.atDay(1).dayOfWeek.value - firstDow.value + 7) % 7 + month.lengthOfMonth() + 6) / 7
+
+/**
+ * As tall as the page in front and, between two pages, as far as it has gone from the height of one
+ * to that of the other: the months waiting on either side, taller or shorter, do not count.
+ */
+private fun Modifier.asTallAs(pager: PagerState, height: (page: Int) -> Dp): Modifier = clipToBounds().layout { measurable, constraints ->
+    val pages = measurable.measure(constraints)
+    val at = pager.currentPage + pager.currentPageOffsetFraction
+    val from = floor(at).toInt()
+    val tall = lerp(height(from), height(from + 1), at - from).roundToPx()
+    layout(pages.width, tall) { pages.place(0, 0) }
+}
+
 @Composable
 private fun MonthGrid(
     month: YearMonth,
     data: StaccoData,
     calendar: WorkCalendar,
     today: LocalDate,
-    todayShare: Float?,
+    live: LiveDay?,
     firstDow: DayOfWeek,
-    picked: Set<LocalDate>,
+    picks: Picks,
+    /** As the screen opens the days land one after the other; later a month comes in with all of them. */
+    lands: Boolean,
+    /** The month in front, whose rings draw themselves, and one out of sight, where they start over. */
+    facing: Boolean,
+    gone: Boolean,
     clickLabel: String?,
     onDayClick: (LocalDate) -> Unit,
     onRangeStart: (LocalDate) -> Unit,
@@ -463,26 +542,30 @@ private fun MonthGrid(
     isRanging: () -> Boolean,
 ) {
     val first = month.atDay(1)
-    val offset = (first.dayOfWeek.value - firstDow.value + 7) % 7
-    val start = first.minusDays(offset.toLong())
+    val start = first.minusDays(((first.dayOfWeek.value - firstDow.value + 7) % 7).toLong())
     val extendRange by rememberUpdatedState(onRangeExtend)
     val endRange by rememberUpdatedState(onRangeEnd)
     val ranging by rememberUpdatedState(isRanging)
-    // The number in its circle and a line under it, as tall as the fonts make it.
-    val cellHeight = DAY_RING + 4.dp + with(LocalDensity.current) { 15.sp.toDp() }
-    // One wave for the whole month: every day follows it a little after the one before.
-    val wave = remember(month) { Animatable(0f) }
+    val cellHeight = dayCellHeight()
+    // One wave for the whole month: every day follows it a little after the one before. The rings
+    // draw themselves behind it, slowly enough to be seen closing and, some, going past.
+    val wave = remember(month) { Animatable(if (lands) 0f else 1f) }
     LaunchedEffect(month) { wave.animateTo(1f, tween(780, easing = LinearEasing)) }
+    val round = remember(month) { Animatable(0f) }
+    LaunchedEffect(month, facing, gone) {
+        if (facing) round.animateTo(1f, tween(1700, delayMillis = 120, easing = LinearEasing)) else if (gone) round.snapTo(0f)
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(WEEK_GAP),
         modifier = Modifier.pointerInput(start, cellHeight) {
             // Press and hold a day, then drag across the others to pick them all.
             val gapX = DAY_GAP.toPx()
             val rowStep = (cellHeight + WEEK_GAP).toPx()
+            val room = LAP_ROOM.toPx()
             fun dayAt(p: Offset): LocalDate {
-                val cell = (size.width - 6 * gapX) / 7f
-                val col = (p.x / (cell + gapX)).toInt().coerceIn(0, 6)
-                val row = (p.y / rowStep).toInt().coerceIn(0, 5)
+                val cell = (size.width - 2 * room - 6 * gapX) / 7f
+                val col = ((p.x - room) / (cell + gapX)).toInt().coerceIn(0, 6)
+                val row = ((p.y - room) / rowStep).toInt().coerceIn(0, 5)
                 return start.plusDays((row * 7 + col).toLong())
             }
             // The long press itself is handled by the day (so that letting go is not also a tap);
@@ -500,9 +583,9 @@ private fun MonthGrid(
                 } while (event.changes.any { it.pressed })
                 if (ranging()) endRange()
             }
-        },
+        }.padding(start = LAP_ROOM, end = LAP_ROOM, top = LAP_ROOM),
     ) {
-        repeat((offset + month.lengthOfMonth() + 6) / 7) { week ->
+        repeat(weeksOf(month, firstDow)) { week ->
             val dates = List(7) { start.plusDays((week * 7 + it).toLong()) }
             // Days of the same kind in a row are one period, drawn as one ribbon.
             val ribbons = dates.map { date -> if (date.month == month.month) calendar.effectiveType(date).takeIf { it != DayType.OFFICE } else null }
@@ -516,15 +599,19 @@ private fun MonthGrid(
                         data = data,
                         calendar = calendar,
                         today = today,
-                        todayShare = todayShare,
+                        // Only the day under way follows the clock: the others are not composed again with it.
+                        live = live?.takeIf { it.date == date },
+                        past = date < (live?.date ?: today),
                         shown = { ((wave.value * 1.9f - index / 42f * 0.9f)).coerceIn(0f, 1f) },
-                        picked = date in picked,
+                        drawn = { Motion.Travel.transform((round.value * 1.6f - index / 42f * 0.6f).coerceIn(0f, 1f)) },
+                        picked = date in picks.days,
                         joinsBefore = kind != null && dow > 0 && ribbons[dow - 1] == kind,
                         joinsAfter = kind != null && dow < 6 && ribbons[dow + 1] == kind,
                         clickLabel = clickLabel,
                         onClick = { onDayClick(date) },
                         onLongClick = { onRangeStart(date) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        // The check of a picked day goes a little over the next one's ribbon.
+                        modifier = Modifier.weight(1f).fillMaxHeight().zIndex(if (date in picks.days) 1f else 0f),
                     )
                 }
             }
@@ -534,8 +621,9 @@ private fun MonthGrid(
 
 /**
  * A day of the month. One spent at the office is a small ring, as full as the hours that were due,
- * like the big one of Today; any other kind fills its cell and flows into the next day of the same
- * kind; a working day still to come is an empty ring, a day off just its number.
+ * like the big one of Today: what goes past them runs on outside it, a golden turn an hour. Any
+ * other kind fills its cell and flows into the next day of the same kind; a working day still to
+ * come is an empty ring, a day off just its number.
  */
 @Composable
 private fun DayCell(
@@ -544,8 +632,12 @@ private fun DayCell(
     data: StaccoData,
     calendar: WorkCalendar,
     today: LocalDate,
-    todayShare: Float?,
+    live: LiveDay?,
+    /** Before the day under way: without an exit it is one to fix. */
+    past: Boolean,
+    /** How much of the cell has landed, and how much of its ring has been drawn. */
     shown: () -> Float,
+    drawn: () -> Float,
     picked: Boolean,
     joinsBefore: Boolean,
     joinsAfter: Boolean,
@@ -580,9 +672,11 @@ private fun DayCell(
     val share = when {
         !inMonth || !office -> null
         result != null -> if (result.required > 0) (result.worked.toFloat() / result.required).coerceIn(0f, 1f) else 1f
-        isToday -> todayShare ?: 0f
+        // At work on a day off nothing is due: closed from the start, it all goes past it.
+        live != null -> live.share ?: if (live.extra > 0) 1f else 0f
         else -> 0f
     }
+    val turns = if (share == null) 0f else goldenTurns(delta ?: live?.extra ?: 0)
     val disc = when {
         !inMonth -> Color.Transparent
         isToday -> scheme.primary
@@ -609,13 +703,15 @@ private fun DayCell(
     }
     val before = animateFloatAsState(if (joinsBefore) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 300f), label = "cell-before")
     val after = animateFloatAsState(if (joinsAfter) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 300f), label = "cell-after")
-    val filled = animateFloatAsState(share ?: 0f, spring(dampingRatio = 0.9f, stiffness = 120f), label = "cell-share")
-    val pick by animateFloatAsState(if (picked) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "cell-pick")
+    // One line for both: once the ring is closed it goes on into the golden lap.
+    val line = animateFloatAsState((share ?: 0f) + turns, spring(dampingRatio = 0.9f, stiffness = 120f), label = "cell-line")
+    val pick = animateFloatAsState(if (picked) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "cell-pick")
+    val checked by remember { derivedStateOf { pick.value > 0.01f } }
     val primary = scheme.primary
     val ribbon = remember { Path() }
 
     Box(
-        modifier = modifier
+        modifier
             .graphicsLayer {
                 val v = shown()
                 alpha = (if (inMonth) 1f else 0.28f) * minOf(1f, v * 1.6f)
@@ -624,115 +720,147 @@ private fun DayCell(
                 scaleX = (0.55f + 0.45f * v) * landed * pop.value
                 scaleY = scaleX
             }
+            .pressScale(interaction, 0.88f)
             .drawBehind {
                 val color = cellColor.value
                 if (color.alpha > 0f) {
                     val half = DAY_GAP.toPx() / 2f + 0.5f
-                    val corner = 17.dp.toPx()
+                    val corner = DAY_CORNER.toPx()
                     val left = CornerRadius(corner * (1f - before.value.coerceIn(0f, 1f)))
                     val right = CornerRadius(corner * (1f - after.value.coerceIn(0f, 1f)))
                     ribbon.reset()
                     ribbon.addRoundRect(RoundRect(-half * before.value, 0f, size.width + half * after.value, size.height, left, right, right, left))
                     drawPath(ribbon, color)
                 }
-                val ring = DAY_RING.toPx()
-                val at = Offset(size.width / 2f, ring / 2f + 1.dp.toPx())
-                val stroke = 2.6.dp.toPx()
-                val r = ring / 2f - stroke / 2f - 0.5.dp.toPx()
-                if (disc.alpha > 0f) drawCircle(disc, radius = r - (if (isToday && share != null) stroke * 1.25f else 0f), center = at)
-                if (share != null) {
-                    drawCircle(c.groove, radius = r, center = at, style = Stroke(stroke))
-                    val sweep = filled.value * shown()
-                    if (sweep > 0.004f) {
-                        drawArc(
-                            ringColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f * sweep,
-                            useCenter = false,
-                            topLeft = Offset(at.x - r, at.y - r),
-                            size = Size(r * 2, r * 2),
-                            style = Stroke(stroke, cap = StrokeCap.Round),
-                        )
-                    }
-                }
-            }
-            .then(if (pick > 0.01f) Modifier.border(2.5.dp, primary.copy(alpha = pick), RoundedCornerShape(17.dp)) else Modifier)
-            .then(if (inMonth) Modifier else Modifier.clearAndSetSemantics { })
-            .pressScale(interaction, 0.88f)
-            .clip(RoundedCornerShape(17.dp))
-            .combinedClickable(
-                interactionSource = interaction,
-                indication = ripple(),
-                enabled = inMonth,
-                hapticFeedbackEnabled = false,
-                onClickLabel = clickLabel,
-                onLongClickLabel = selectLabel,
-                onLongClick = onLongClick,
-                onClick = {
-                    clickHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onClick()
-                },
-            )
-            // TalkBack reads the whole day, not "16 +10m"; the faded days of the months around are skipped.
-            .clearAndSetSemantics {
-                if (inMonth) {
-                    contentDescription = cellDescription(resources, date, today, record, type, shift, holiday, delta, data.onCall.enabled, calendar)
-                    if (picked) selected = true
+                val p = pick.value.coerceIn(0f, 1f)
+                if (p > 0f) {
+                    val edge = 2.dp.toPx()
+                    val corner = CornerRadius(DAY_CORNER.toPx())
+                    drawRoundRect(primary.copy(alpha = 0.12f * p), cornerRadius = corner)
+                    drawRoundRect(primary.copy(alpha = p), Offset(edge / 2f, edge / 2f), Size(size.width - edge, size.height - edge), CornerRadius(corner.x - edge / 2f), Stroke(edge))
                 }
             },
     ) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.padding(top = 1.dp).height(DAY_RING), contentAlignment = Alignment.Center) {
-                Text(
-                    text = date.dayOfMonth.toString(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Bold,
-                    color = when {
-                        isToday && inMonth -> scheme.onPrimary
-                        scheduled || explicitOrWorked || holiday != null -> scheme.onSurface
-                        else -> scheme.onSurfaceVariant.copy(alpha = 0.72f)
+        // The touch and what TalkBack says, under what is drawn: only the ripple is cut to the cell. The
+        // faded days of the months around have neither, or TalkBack would stop on each to say nothing.
+        if (inMonth) Box(
+            Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(DAY_CORNER))
+                .combinedClickable(
+                    interactionSource = interaction,
+                    indication = ripple(),
+                    hapticFeedbackEnabled = false,
+                    onClickLabel = clickLabel,
+                    onLongClickLabel = selectLabel,
+                    onLongClick = onLongClick,
+                    onClick = {
+                        clickHaptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        onClick()
                     },
                 )
+                // TalkBack reads the whole day, not "16 +10m".
+                .clearAndSetSemantics {
+                    contentDescription = cellDescription(resources, date, today, record, type, shift, holiday, delta, data.onCall.enabled, calendar, past)
+                    if (picked) selected = true
+                },
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Picked, the day steps back into its frame, golden lap included.
+                    scaleX = 1f - 0.17f * pick.value
+                    scaleY = scaleX
+                }
+                .drawBehind {
+                    val ring = DAY_RING.toPx()
+                    val at = Offset(size.width / 2f, ring / 2f + 1.dp.toPx())
+                    val stroke = 2.6.dp.toPx()
+                    val r = ring / 2f - stroke / 2f - 0.5.dp.toPx()
+                    if (disc.alpha > 0f) drawCircle(disc, radius = r - (if (isToday && share != null) stroke * 1.25f else 0f), center = at)
+                    if (share != null) {
+                        drawCircle(c.groove, radius = r, center = at, style = Stroke(stroke))
+                        val run = line.value * drawn()
+                        val sweep = run.coerceAtMost(1f)
+                        if (sweep > 0.004f) {
+                            drawArc(
+                                ringColor,
+                                startAngle = -90f,
+                                sweepAngle = 360f * sweep,
+                                useCenter = false,
+                                topLeft = Offset(at.x - r, at.y - r),
+                                size = Size(r * 2, r * 2),
+                                style = Stroke(stroke, cap = StrokeCap.Round),
+                            )
+                        }
+                        goldenLap(at, inner = r + stroke / 2f + 0.7.dp.toPx(), line = 1.5.dp.toPx(), broad = 2.6.dp.toPx(), turns = run - 1f, color = c.gold)
+                    }
+                }
+                .clearAndSetSemantics { },
+        ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.padding(top = 1.dp).height(DAY_RING), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Bold,
+                        color = when {
+                            isToday && inMonth -> scheme.onPrimary
+                            scheduled || explicitOrWorked || holiday != null -> scheme.onSurface
+                            else -> scheme.onSurfaceVariant.copy(alpha = 0.72f)
+                        },
+                        // Within its ring, whatever the size of the fonts.
+                        maxLines = 1,
+                        softWrap = false,
+                        autoSize = fitOneLine(MaterialTheme.typography.titleSmall, min = 7.sp),
+                        modifier = Modifier.widthIn(max = DAY_RING - 11.dp),
+                    )
+                }
+                // Clear of the golden lap, which comes down to it on the longest days.
+                if (office) Spacer(Modifier.height(1.5.dp))
+                val note = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, lineHeight = 14.sp)
+                // With large fonts "−1h05" is wider than its cell: it shrinks to fit, never cut.
+                val fit = fitOneLine(note, min = 6.sp)
+                when {
+                    shift != null -> Text(
+                        if (delta != null && delta != 0) Fmt.compact(delta) else shift.code,
+                        style = note,
+                        color = if (delta != null && delta != 0) deltaColor(delta) else shiftColor(shift.color),
+                        maxLines = 1,
+                        softWrap = false,
+                        autoSize = fit,
+                    )
+                    delta != null -> Text(Fmt.compact(delta), style = note, color = deltaColor(delta), maxLines = 1, softWrap = false, autoSize = fit)
+                    type != null && !office -> Icon(type.icon, contentDescription = null, tint = type.tint(), modifier = Modifier.size(14.dp))
+                    data.onCall.enabled && (record?.recoveryMinutes ?: 0) > 0 && record?.hasStamps != true ->
+                        Icon(RecoveryIcon, contentDescription = null, tint = c.onCall, modifier = Modifier.size(14.dp))
+                    // Stamps with no result yet: the day under way, or a past one to be fixed.
+                    record?.hasStamps == true -> Box(
+                        Modifier
+                            .padding(top = 3.dp)
+                            .size(6.dp)
+                            .background(if (past) c.vacation else c.office, CircleShape),
+                    )
+                    holiday != null -> Icon(DayType.HOLIDAY.icon, contentDescription = null, tint = DayType.HOLIDAY.tint(), modifier = Modifier.size(14.dp))
+                }
             }
-            val note = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, lineHeight = 14.sp)
-            // With large fonts "−1h05" is wider than its cell: it shrinks to fit, never cut.
-            val fit = fitOneLine(note, min = 6.sp)
-            when {
-                shift != null -> Text(
-                    if (delta != null && delta != 0) Fmt.compact(delta) else shift.code,
-                    style = note,
-                    color = if (delta != null && delta != 0) deltaColor(delta) else shiftColor(shift.color),
-                    maxLines = 1,
-                    softWrap = false,
-                    autoSize = fit,
-                )
-                delta != null -> Text(Fmt.compact(delta), style = note, color = deltaColor(delta), maxLines = 1, softWrap = false, autoSize = fit)
-                type != null && !office -> Icon(type.icon, contentDescription = null, tint = type.tint(), modifier = Modifier.size(14.dp))
-                data.onCall.enabled && (record?.recoveryMinutes ?: 0) > 0 && record?.hasStamps != true ->
-                    Icon(RecoveryIcon, contentDescription = null, tint = c.onCall, modifier = Modifier.size(14.dp))
-                // Stamps with no result yet: today's day under way, or a past one to be fixed.
-                record?.hasStamps == true -> Box(
-                    Modifier
-                        .padding(top = 3.dp)
-                        .size(6.dp)
-                        .background(if (date.isBefore(today)) c.vacation else c.office, CircleShape),
-                )
-                holiday != null -> Icon(DayType.HOLIDAY.icon, contentDescription = null, tint = DayType.HOLIDAY.tint(), modifier = Modifier.size(14.dp))
-            }
+            // On call: a dot on the shoulder of the day, clear of its number and of the cell's corner.
+            if (inMonth && data.onCall.enabled && record?.onCall == true) OnCallBadge(Modifier.padding(start = 5.dp, top = 3.dp))
         }
-        // On call: a dot on the shoulder of the day, clear of its number and of the cell's corner.
-        if (inMonth && data.onCall.enabled && record?.onCall == true) OnCallBadge(Modifier.padding(start = 5.dp, top = 3.dp))
-        if (pick > 0.01f) {
+        if (checked) {
+            // On the corner of the frame, clear of the number.
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(3.dp)
+                    .offset(x = LAP_ROOM, y = -LAP_ROOM)
                     .size(16.dp)
                     .graphicsLayer {
-                        scaleX = pick
-                        scaleY = pick
+                        scaleX = pick.value
+                        scaleY = pick.value
                     }
-                    .background(primary, CircleShape),
+                    .background(primary, CircleShape)
+                    .clearAndSetSemantics { },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.Check, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(12.dp))
@@ -753,12 +881,14 @@ internal fun cellDescription(
     delta: Int?,
     onCallOn: Boolean,
     calendar: WorkCalendar,
+    /** Before the day under way, which past midnight may still be yesterday. */
+    past: Boolean = date.isBefore(today),
 ): String = buildList {
     add(if (date.year == today.year) Fmt.longDate(date) else Fmt.longDateYear(date))
     add(if (shift != null && type == DayType.OFFICE) shift.name else resources.getString(type.label))
     holiday?.let { add(resources.getString(it.label)) }
     delta?.let { add(resources.getString(R.string.a11y_day_bank, spokenDuration(resources, it, signed = true))) }
-    if (record?.entry != null && record.exit == null && date.isBefore(today)) add(resources.getString(R.string.calendar_missing_exit))
+    if (record?.entry != null && record.exit == null && past) add(resources.getString(R.string.calendar_missing_exit))
     if (onCallOn) {
         if (record?.onCall == true) add(resources.getString(R.string.a11y_day_on_call))
         val recovery = OnCall.recoveryHeld(calendar, date)
@@ -902,18 +1032,17 @@ private fun BigStat(label: String, value: String, color: Color) {
 }
 
 @Composable
-private fun OfficeDaysList(month: YearMonth, data: StaccoData, calendar: WorkCalendar, onOpen: (LocalDate) -> Unit) {
+private fun OfficeDaysList(month: YearMonth, data: StaccoData, calendar: WorkCalendar, live: LiveDay?, onOpen: (LocalDate) -> Unit) {
     val days = remember(data) { data.parsedDays() }
     val entries = days.filter { (date, record) -> YearMonth.from(date) == month && record.hasStamps }
         .toSortedMap()
     if (entries.isEmpty()) return
-    // Days before the one in progress (a night shift may still be running from yesterday).
-    val activeDate = Engine.activeDay(data, LocalDateTime.now()).date
+    // The day in progress, whose bar grows with it: a night shift may still be running from yesterday.
+    val active = remember(data, live) { Engine.activeDay(data, LocalDateTime.now()) }
+    val activeDate = active.date
     // One scale for all the days, from a little before the first entry to a little after the last exit.
-    val now = LocalTime.now().let { it.hour * 60 + it.minute }
-    val today = LocalDate.now()
     val from = entries.values.minOf { it.entry ?: 540 } - 30
-    val to = maxOf(entries.entries.maxOf { (date, r) -> r.exit ?: if (date == today) now else r.lastStamp ?: 0 }, from + 540) + 30
+    val to = maxOf(entries.entries.maxOf { (date, r) -> r.exit ?: if (date == activeDate) active.minutes else r.lastStamp ?: 0 }, from + 540) + 30
     StaccoCard(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 20.dp)) {
         SectionLabel(stringResource(R.string.calendar_office_list), Modifier.padding(horizontal = 6.dp))
         Spacer(Modifier.height(8.dp))
@@ -937,32 +1066,35 @@ private fun OfficeDaysList(month: YearMonth, data: StaccoData, calendar: WorkCal
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${Fmt.time(record.entry)} → ${Fmt.timeDay(record.exit)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (result != null) {
-                            Text(Fmt.duration(result.worked), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                Fmt.compact(result.delta),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = deltaColor(result.delta),
-                                modifier = Modifier
-                                    .background(deltaColor(result.delta).copy(alpha = 0.12f), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
+                    TextAndValue(
+                        oneLine = true,
+                        value = {
+                            if (result != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(Fmt.duration(result.worked), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        Fmt.compact(result.delta),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = deltaColor(result.delta),
+                                        modifier = Modifier
+                                            .background(deltaColor(result.delta).copy(alpha = 0.12f), CircleShape)
+                                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        },
+                    ) {
+                        val times = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = UNJOINED)
+                        Text("${Fmt.time(record.entry)} → ${Fmt.timeDay(record.exit)}", style = times, maxLines = 1, softWrap = false, autoSize = fitOneLine(times))
                     }
                     Spacer(Modifier.height(7.dp))
-                    DayBar(record, from, to, color = shift?.let { shiftColor(it.color) } ?: StaccoTheme.colors.office, now = now.takeIf { date == today })
+                    DayBar(record, from, to, color = shift?.let { shiftColor(it.color) } ?: StaccoTheme.colors.office, now = active.minutes.takeIf { date == activeDate })
                     val breakText = if (shift != null && b.deducted == 0) {
                         stringResource(R.string.calendar_shift_line, shift.name)
-                    } else if (b.assumed && b.deducted == 0) {
+                    } else if (record.breakOut == null && record.breakIn == null && b.deducted == 0) {
                         null // no break due on the day (up to 6h) and none stamped
-                    } else if (b.assumed) {
+                    } else if (record.breakOut == null && record.breakIn == null) {
                         stringResource(R.string.calendar_break_assumed, Fmt.duration(b.deducted))
                     } else {
                         stringResource(R.string.calendar_break, Fmt.time(record.breakOut), Fmt.time(record.breakIn))
@@ -994,7 +1126,7 @@ private fun ShiftPlanner(data: StaccoData, painting: Boolean, selected: String?,
     StaccoCard(color = color) {
         SectionLabel(stringResource(R.string.calendar_plan_title))
         Spacer(Modifier.height(4.dp))
-        AnimatedContent(targetState = painting, label = "plan-hint") { active ->
+        AnimatedContent(targetState = painting, transitionSpec = { fadeIn(tween(260, delayMillis = 90)) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) }, label = "plan-hint") { active ->
             Text(
                 stringResource(if (active) R.string.calendar_plan_active else R.string.calendar_plan_hint),
                 style = MaterialTheme.typography.bodySmall,

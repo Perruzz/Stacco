@@ -222,6 +222,43 @@ fun AdaptiveRow(
     }
 }
 
+/**
+ * A text and what goes with it at the end of the line (a time, a number): side by side as long as
+ * the longest word of the text stays whole, one under the other with large fonts on a narrow
+ * screen, where the text was squeezed into a column of letters.
+ *
+ * @param oneLine the text does not wrap ("08:30 → 17:00"): it takes all of it to stay beside.
+ */
+@Composable
+fun TextAndValue(modifier: Modifier = Modifier, gap: Dp = 8.dp, oneLine: Boolean = false, value: @Composable () -> Unit, text: @Composable () -> Unit) {
+    Layout(
+        content = {
+            Box { text() }
+            Box { value() }
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) { (textPart, valuePart), constraints ->
+        val width = constraints.maxWidth
+        val end = valuePart.measure(Constraints(maxWidth = width))
+        val room = width - end.width - gap.roundToPx()
+        val needed = if (oneLine) textPart.maxIntrinsicWidth(Constraints.Infinity) else textPart.minIntrinsicWidth(Constraints.Infinity)
+        if (room >= needed) {
+            val start = textPart.measure(Constraints(maxWidth = room))
+            val height = maxOf(start.height, end.height)
+            layout(width, height) {
+                start.place(0, (height - start.height) / 2)
+                end.place(width - end.width, (height - end.height) / 2)
+            }
+        } else {
+            val start = textPart.measure(Constraints(maxWidth = width))
+            layout(width, start.height + end.height) {
+                start.place(0, 0)
+                end.place(width - end.width, start.height)
+            }
+        }
+    }
+}
+
 /** The title of a card, with something small beside it (a switch between ranges, a button). */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
@@ -250,6 +287,16 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Compos
         val gap = 12.dp.roundToPx()
         val (labelPart, trailingPart) = measurables
         val longestWord = labelPart.minIntrinsicWidth(constraints.maxHeight)
+        // Not even what follows has room for its own words ("Sei / reperibil / e oggi"): it goes below.
+        if (width - longestWord - gap < trailingPart.minIntrinsicWidth(constraints.maxHeight)) {
+            val before = labelPart.measure(Constraints(maxWidth = width))
+            val below = trailingPart.measure(Constraints(maxWidth = width))
+            val space = 4.dp.roundToPx()
+            return@Layout layout(width, before.height + space + below.height) {
+                before.place(0, 0)
+                below.place(0, before.height + space)
+            }
+        }
         val after = trailingPart.measure(Constraints(maxWidth = (width - longestWord - gap).coerceAtLeast(0)))
         val before = labelPart.measure(Constraints(maxWidth = (width - after.width - gap).coerceAtLeast(0)))
         val height = maxOf(before.height, after.height)
@@ -322,18 +369,23 @@ fun InfoRow(
     Row(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBubble(icon, tint = iconTint, container = iconTint.copy(alpha = 0.14f), size = 38.dp)
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            if (supporting != null) {
-                Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextAndValue(
+            Modifier.weight(1f),
+            value = {
+                RollingText(
+                    text = value,
+                    style = if (emphasized) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                    color = valueColor,
+                )
+            },
+        ) {
+            Column {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, autoSize = wholeWords(MaterialTheme.typography.titleSmall))
+                if (supporting != null) {
+                    Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        Spacer(Modifier.width(8.dp))
-        RollingText(
-            text = value,
-            style = if (emphasized) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
-            color = valueColor,
-        )
     }
 }
 

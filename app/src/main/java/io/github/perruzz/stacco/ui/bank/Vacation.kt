@@ -60,6 +60,10 @@ import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import io.github.perruzz.stacco.ui.today.icon
 import io.github.perruzz.stacco.ui.util.Fmt
 import java.time.LocalDate
+import io.github.perruzz.stacco.ui.components.lastWhile
+import android.icu.text.PluralRules
+import androidx.compose.ui.res.pluralStringResource
+import kotlin.math.abs
 
 /** Vacation is counted in hours: an empty balance reads "0h", not "0m". */
 fun vacationHours(minutes: Int, signed: Boolean = false): String = if (minutes == 0) "0h" else Fmt.duration(minutes, signed)
@@ -70,6 +74,16 @@ fun vacationDays(minutes: Int, dayMinutes: Int): String {
     val locale = LocalConfiguration.current.locales[0]
     val days = Math.round(minutes.toDouble() / dayMinutes.coerceAtLeast(1) * 2) / 2.0
     return String.format(locale, if (days % 1.0 == 0.0) "%.0f" else "%.1f", days)
+}
+
+/** "about 12.5 days"; nothing when a day has no hours to count them by. */
+@Composable
+fun vacationDaysApprox(minutes: Int, dayMinutes: Int): String {
+    if (dayMinutes <= 0) return ""
+    val days = abs(Math.round(minutes.toDouble() / dayMinutes * 2) / 2.0)
+    // "1 giorno" but "0,5 giorni", and in Portuguese "1,5 dia": each language has a rule of its own.
+    val one = PluralRules.forLocale(LocalConfiguration.current.locales[0]).select(days) == PluralRules.KEYWORD_ONE
+    return pluralStringResource(R.plurals.vacation_days_approx, if (one) 1 else 2, vacationDays(minutes, dayMinutes))
 }
 
 /** Yearly vacation hours: what is left today, what was taken and what is already planned. */
@@ -104,7 +118,7 @@ fun VacationCard(data: StaccoData, onSetAvailable: () -> Unit, onAnnual: () -> U
                     }
                 }
             } else {
-                VacationDetails(balance, dayMinutes, tint, onSetAvailable, onAnnual)
+                VacationDetails(lastWhile(data.vacation.tracked, balance), dayMinutes, tint, onSetAvailable, onAnnual)
             }
         }
     }
@@ -127,7 +141,7 @@ private fun VacationDetails(balance: VacationBalance, dayMinutes: Int, tint: Col
             )
             Spacer(Modifier.width(12.dp))
             Text(
-                stringResource(R.string.vacation_days_approx, vacationDays(balance.available, dayMinutes)),
+                vacationDaysApprox(balance.available, dayMinutes),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.alignByBaseline(),
@@ -214,7 +228,7 @@ fun VacationAnnualDialog(settings: VacationSettings, dayMinutes: Int, onDismiss:
         onConfirm = { onConfirm(it, carry) },
         extraContent = { value ->
             Text(
-                stringResource(R.string.vacation_days_approx, vacationDays(value, dayMinutes)),
+                vacationDaysApprox(value, dayMinutes),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

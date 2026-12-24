@@ -121,6 +121,9 @@ class ToastState {
     }
 }
 
+/** How much further along the landscape a page of the settings is, in tabs. */
+private const val PAGE_PAN = 0.7f
+
 /** How many hours of light go by while the app opens. */
 private const val INTRO_HOURS = 5f
 
@@ -266,7 +269,7 @@ private fun ShellSky(hour: Float, sun: SunTimes, tab: MainTab, sky: SkyStage) {
         opened = true
     }
     val today = tab == MainTab.TODAY
-    val pan = animateFloatAsState(tab.ordinal.toFloat(), spring(dampingRatio = 0.95f, stiffness = 90f), label = "sky-pan")
+    val pan = animateFloatAsState(tab.ordinal + sky.depth * PAGE_PAN, spring(dampingRatio = 0.95f, stiffness = 90f), label = "sky-pan")
     val reach = animateFloatAsState(if (today) 0.86f else 0.58f, spring(dampingRatio = 1f, stiffness = 120f), label = "sky-reach")
     val hills = animateFloatAsState(if (today) 1f else 0f, spring(dampingRatio = 1f, stiffness = 120f), label = "sky-hills")
     val turn = animateFloatAsState(sky.turn, spring(dampingRatio = 0.95f, stiffness = 120f), label = "sky-turn")

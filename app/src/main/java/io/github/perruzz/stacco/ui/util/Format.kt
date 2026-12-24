@@ -116,6 +116,27 @@ object Fmt {
     fun monthName(month: YearMonth, locale: Locale = Locale.getDefault()): String =
         month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
 
+    /**
+     * A sentence with a date or a month in it, as Italian says it: "dall'8 novembre" and "l'11 marzo"
+     * instead of "dal 8" and "il 11", "ad agosto" instead of "a agosto". The other languages of the
+     * app have nothing of the kind.
+     */
+    fun smooth(text: String, locale: Locale = Locale.getDefault()): String {
+        if (locale.language != "it") return text
+        val before = ARTICLE.replace(text) { m ->
+            when (val word = m.groupValues[1]) {
+                "il" -> "l'"
+                "Il" -> "L'"
+                else -> "${word}l'"
+            }
+        }
+        return TO_MONTH.replace(before, "ad ")
+    }
+
+    /** Before 8 ("otto") and 11 ("undici"): il, al, dal, del, nel, sul. */
+    private val ARTICLE = Regex("\\b([Ii]l|[Dd]al|[Aa]l|[Dd]el|[Nn]el|[Ss]ul) (?=(?:8|11)\\b)")
+    private val TO_MONTH = Regex("\\ba (?=(?:aprile|agosto)\\b)")
+
     /** The weekday in three letters: "Lun", "Mon", "Seg". */
     fun weekdayNarrow(dow: DayOfWeek, locale: Locale = Locale.getDefault()): String =
         dow.getDisplayName(TextStyle.SHORT_STANDALONE, locale).take(3).capitalized(locale)
@@ -141,3 +162,6 @@ object Fmt {
 
     private fun String.capitalized(locale: Locale) = replaceFirstChar { it.titlecase(locale) }
 }
+
+/** For the verb after a duration: "1h expires" but "1h 10m expire". */
+fun quantityOf(minutes: Int): Int = if (abs(minutes) == 60 || abs(minutes) == 1) 1 else 2

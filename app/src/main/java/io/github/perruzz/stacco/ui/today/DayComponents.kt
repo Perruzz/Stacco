@@ -47,14 +47,20 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.perruzz.stacco.ui.components.fitOneLine
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.domain.BreakInfo
 import io.github.perruzz.stacco.domain.DayRecord
 import io.github.perruzz.stacco.domain.DayType
 import io.github.perruzz.stacco.domain.StampSlot
 import io.github.perruzz.stacco.ui.components.RollingText
+import io.github.perruzz.stacco.ui.components.TextAndValue
 import io.github.perruzz.stacco.ui.components.bouncyClickable
+import io.github.perruzz.stacco.ui.components.wholeWords
 import io.github.perruzz.stacco.ui.components.rememberAmbientTime
 import io.github.perruzz.stacco.ui.theme.Motion
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
@@ -243,27 +249,38 @@ private fun TimelineRow(
                 }
             }
             Spacer(Modifier.width(14.dp))
-            Column(
+            TextAndValue(
                 Modifier
                     .weight(1f)
                     // Little room above and below: with a line under a name every row grows to its
                     // height (EqualRows), and the timeline stays close to its compact rhythm.
                     .padding(vertical = 8.dp),
-            ) {
-                Text(stringResource(slot.label), style = MaterialTheme.typography.titleSmall, color = if (filled || isNext) scheme.onSurface else scheme.onSurfaceVariant)
-                if (supporting != null) {
-                    Text(
-                        supporting,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
+                gap = 6.dp,
+                value = {
+                    RollingText(
+                        text = Fmt.time(minutes),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = if (filled) scheme.onSurface else scheme.outline.copy(alpha = 0.7f),
                     )
+                },
+            ) {
+                Column {
+                    Text(
+                        stringResource(slot.label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (filled || isNext) scheme.onSurface else scheme.onSurfaceVariant,
+                        autoSize = wholeWords(MaterialTheme.typography.titleSmall),
+                    )
+                    if (supporting != null) {
+                        Text(
+                            supporting,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            autoSize = wholeWords(MaterialTheme.typography.bodySmall),
+                        )
+                    }
                 }
             }
-            RollingText(
-                text = Fmt.time(minutes),
-                style = MaterialTheme.typography.headlineMedium,
-                color = if (filled) scheme.onSurface else scheme.outline.copy(alpha = 0.7f),
-            )
             Spacer(Modifier.width(10.dp))
             Icon(
                 Icons.Rounded.Edit,
@@ -359,6 +376,9 @@ private fun DayTypeChip(
                 badge,
                 style = MaterialTheme.typography.labelSmall,
                 color = tint,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = fitOneLine(MaterialTheme.typography.labelSmall, min = 6.sp),
                 modifier = Modifier
                     .background(tint.copy(alpha = 0.14f), CircleShape)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -457,7 +477,10 @@ fun ShiftChip(code: String, label: String, sub: String?, color: Color, selected:
                 .background(color, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(code, style = MaterialTheme.typography.labelLarge, color = Color.White)
+            // As large as its circle allows: the name beside it is the one that grows with the fonts.
+            val letter = with(LocalDensity.current) { 17.dp.toSp() }
+            val style = MaterialTheme.typography.labelLarge
+            Text(code, style = style.copy(fontSize = if (style.fontSize.value > letter.value) letter else style.fontSize, lineHeight = TextUnit.Unspecified), color = Color.White)
         }
         Spacer(Modifier.width(8.dp))
         Column {

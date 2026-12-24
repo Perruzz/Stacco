@@ -34,7 +34,7 @@ fun momentOf(s: TodaySnapshot): Moment? {
             val back = s.record.breakIn
             when {
                 // With on-call recovery hours staying longer adds nothing to the bank.
-                left <= 0 -> Moment.OVERTIME.takeIf { s.record.recoveryMinutes == 0 }
+                left <= 0 -> Moment.OVERTIME.takeIf { !s.recovering }
                 left <= 10 -> Moment.LAST_MINUTES
                 left <= 60 -> if (weekendNext(s)) Moment.LAST_HOUR_WEEKEND else Moment.LAST_HOUR
                 now - entry < 20 -> Moment.START

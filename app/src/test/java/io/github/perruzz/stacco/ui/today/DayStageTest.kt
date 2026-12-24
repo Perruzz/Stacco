@@ -2,8 +2,14 @@ package io.github.perruzz.stacco.ui.today
 
 import io.github.perruzz.stacco.domain.DayRecord
 import io.github.perruzz.stacco.domain.Engine
+import io.github.perruzz.stacco.domain.RoundingDirection
+import io.github.perruzz.stacco.domain.RoundingSettings
+import io.github.perruzz.stacco.domain.ShiftTemplate
 import io.github.perruzz.stacco.domain.StaccoData
 import io.github.perruzz.stacco.domain.TodaySnapshot
+import io.github.perruzz.stacco.domain.WorkMode
+import io.github.perruzz.stacco.domain.WorkSettings
+import io.github.perruzz.stacco.ui.components.goldenTurns
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -39,9 +45,12 @@ class DayStageTest {
     @Test
     fun `a Saturday worked all the same is extra, not overtime`() {
         val saturday = LocalDate.of(2026, 12, 19)
-        val s = at(11, 0, morning, saturday)
+        val s = at(9, 30, morning, saturday)
         assertEquals(DayStage.EXTRA, stageOf(s))
-        assertEquals(0f, ringOf(s, DayStage.EXTRA).progress)
+        // Nothing is due: the ring is closed from the start and every minute goes past it.
+        assertEquals(1f, ringOf(s, DayStage.EXTRA).progress)
+        assertEquals(1.5f, ringOf(s, DayStage.EXTRA).lap, 0.001f)
+        assertEquals(90, s.extraMinutes)
         assertNull(momentOf(s))
     }
 
@@ -70,6 +79,104 @@ class DayStageTest {
         val ring = ringOf(s, stageOf(s))
         assertEquals(1f, ring.progress)
         assertEquals(0.25f, ring.lap, 0.001f)
+    }
+
+    @Test
+    fun `the lap goes on for two hours, then it is full`() {
+        fun lap(h: Int, m: Int) = at(h, m, afternoon).let { ringOf(it, stageOf(it)).lap }
+        assertEquals(1f, lap(17, 30), 0.001f)
+        assertEquals(1.5f, lap(18, 0), 0.001f)
+        assertEquals(2f, lap(18, 30), 0.001f)
+        assertEquals(2f, lap(20, 0), 0.001f)
+    }
+
+    @Test
+    fun `a finished day goes past the ring by what it brings to the bank`() {
+        val s = at(18, 0, afternoon.copy(exit = hm(17, 2)))
+        val ring = ringOf(s, stageOf(s))
+        assertEquals(1f, ring.progress)
+        assertEquals(32 / 60f, ring.lap, 0.001f)
+        assertEquals(32, s.extraMinutes)
+    }
+
+    private fun shiftDay(h: Int, m: Int, record: DayRecord, work: WorkSettings.() -> WorkSettings = { this }): TodaySnapshot {
+        val shift = ShiftTemplate(id = "m", name = "Morning", start = hm(7, 0), end = hm(14, 0))
+        val data = StaccoData(
+            onboardingDone = true,
+            work = WorkSettings(mode = WorkMode.SHIFTS, shifts = listOf(shift)).work(),
+            days = mapOf(wednesday.toString() to record.copy(shiftId = "m")),
+        )
+        return Engine.snapshot(data, LocalDateTime.of(wednesday, LocalTime.of(h, m)))
+    }
+
+    @Test
+    fun `a shift begun early and left on time shows the minutes the bank got`() {
+        val s = shiftDay(15, 0, DayRecord(entry = hm(6, 50), exit = hm(14, 0)))
+        val ring = ringOf(s, stageOf(s))
+        assertEquals(10, s.projection.result!!.delta)
+        assertEquals(1f, ring.progress)
+        assertEquals(10 / 60f, ring.lap, 0.001f)
+        // Left ten minutes before its end, but the hours were all there: the ring closes.
+        val even = shiftDay(15, 0, DayRecord(entry = hm(6, 50), exit = hm(13, 50)))
+        assertEquals(1f, ringOf(even, stageOf(even)).progress)
+        assertEquals(0f, ringOf(even, stageOf(even)).lap)
+    }
+
+    @Test
+    fun `in after the end of the shift the ring says the hours, not the clock`() {
+        val s = shiftDay(17, 0, DayRecord(entry = hm(15, 0), exit = hm(15, 42)))
+        assertEquals(0.1f, ringOf(s, stageOf(s)).progress, 0.001f)
+        assertEquals(0f, ringOf(s, stageOf(s)).lap)
+    }
+
+    private fun rounded(exit: Int, tolerance: Int = 0): TodaySnapshot {
+        val rounding = RoundingSettings(stepMinutes = 15, entry = RoundingDirection.UP, exit = RoundingDirection.DOWN, toleranceMinutes = tolerance)
+        val data = StaccoData(onboardingDone = true, work = WorkSettings(rounding = rounding), days = mapOf(wednesday.toString() to afternoon.copy(exit = exit)))
+        return Engine.snapshot(data, LocalDateTime.of(wednesday, LocalTime.of(18, 0)))
+    }
+
+    @Test
+    fun `with rounded stamps the ring follows the counted times`() {
+        // Out at 16:44 counts as 16:30: nothing past the ring, though the clock says fourteen minutes.
+        rounded(hm(16, 44)).let { s ->
+            assertEquals(1f, ringOf(s, stageOf(s)).progress)
+            assertEquals(0f, ringOf(s, stageOf(s)).lap)
+        }
+        // Out at 16:26 with five minutes of tolerance is 16:30: the day is whole, and so is the ring.
+        rounded(hm(16, 26), tolerance = 5).let { s ->
+            assertEquals(0, s.projection.result!!.delta)
+            assertEquals(1f, ringOf(s, stageOf(s)).progress)
+        }
+    }
+
+    @Test
+    fun `with recovery hours nothing goes past the ring`() {
+        val live = at(17, 0, afternoon.copy(recoveryMinutes = 30))
+        assertEquals(DayStage.OVERTIME, stageOf(live))
+        assertEquals(0f, ringOf(live, stageOf(live)).lap)
+        assertEquals(0, live.extraMinutes)
+        val done = at(18, 0, afternoon.copy(recoveryMinutes = 30, exit = hm(17, 0)))
+        assertEquals(0f, ringOf(done, stageOf(done)).lap)
+        assertEquals(1f, ringOf(done, stageOf(done)).progress)
+    }
+
+    @Test
+    fun `leaving now is worth the minutes past the hours due, break and permit included`() {
+        assertEquals(0, at(16, 29, afternoon).extraMinutes)
+        assertEquals(0, at(16, 30, afternoon).extraMinutes)
+        assertEquals(12, at(16, 42, afternoon).extraMinutes)
+        // No break stamped: the minimum one is taken away all the same.
+        assertEquals(12, at(16, 42, morning).extraMinutes)
+        assertEquals(132, at(16, 42, afternoon.copy(leaveMinutes = 120)).extraMinutes)
+        assertEquals(0, at(9, 0, DayRecord()).extraMinutes)
+    }
+
+    @Test
+    fun `an hour is a golden turn`() {
+        assertEquals(0f, goldenTurns(-90))
+        assertEquals(1 / 60f, goldenTurns(1), 0.0001f)
+        assertEquals(1f, goldenTurns(60))
+        assertEquals(2f, goldenTurns(300))
     }
 
     @Test

@@ -1,6 +1,8 @@
 package io.github.perruzz.stacco.ui.calendar
 
 import androidx.compose.animation.AnimatedContent
+import io.github.perruzz.stacco.ui.theme.Motion
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -59,6 +61,7 @@ import io.github.perruzz.stacco.ui.today.icon
 import io.github.perruzz.stacco.ui.today.label
 import io.github.perruzz.stacco.ui.util.Fmt
 import java.time.LocalDate
+import io.github.perruzz.stacco.ui.components.lastWhile
 
 /** Most used first: a week of vacation is the typical reason to pick many days. */
 private val SelectionTypes = listOf(DayType.VACATION, DayType.SMART, DayType.TRAVEL, DayType.OFFICE, DayType.SICK, DayType.HOLIDAY)
@@ -101,8 +104,10 @@ fun SelectionBar(
                     AnimatedContent(
                         targetState = count,
                         transitionSpec = {
+                            // A short step up or down, in the open: cut to its line the text went by in halves.
                             val up = targetState > initialState
-                            (slideInVertically { if (up) it else -it } + fadeIn()) togetherWith (slideOutVertically { if (up) -it else it } + fadeOut())
+                            (slideInVertically(tween(300, easing = Motion.Arrive)) { if (up) it / 2 else -it / 2 } + fadeIn(tween(220, delayMillis = 50))) togetherWith
+                                (slideOutVertically(tween(200)) { if (up) -it / 3 else it / 3 } + fadeOut(tween(120))) using SizeTransform(clip = false)
                         },
                         label = "picked-count",
                     ) { n ->
@@ -134,8 +139,9 @@ fun SelectionBar(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
+                val days = lastWhile(count > 0, marked)
                 val before = remember(data) { VacationCalculator.balance(data, LocalDate.now()).remaining }
-                val cost = remember(data, marked) { VacationCalculator.costAsVacation(data, marked) }
+                val cost = remember(data, days) { VacationCalculator.costAsVacation(data, days) }
                 Text(
                     stringResource(R.string.select_vacation_preview, vacationHours(before), vacationHours(before - cost)),
                     style = MaterialTheme.typography.labelLarge,

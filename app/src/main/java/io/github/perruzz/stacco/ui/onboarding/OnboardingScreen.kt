@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -143,7 +144,6 @@ import io.github.perruzz.stacco.domain.WorkSettings
 import io.github.perruzz.stacco.ui.MainViewModel
 import io.github.perruzz.stacco.ui.bank.VacationAnnualDialog
 import io.github.perruzz.stacco.ui.bank.VacationAvailableDialog
-import io.github.perruzz.stacco.ui.bank.vacationDays
 import io.github.perruzz.stacco.ui.bank.vacationHours
 import io.github.perruzz.stacco.ui.components.LeafBurst
 import io.github.perruzz.stacco.ui.components.ProvideAmbientClock
@@ -179,7 +179,7 @@ import io.github.perruzz.stacco.ui.today.Appear
 import io.github.perruzz.stacco.ui.today.icon
 import io.github.perruzz.stacco.ui.util.Fmt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import io.github.perruzz.stacco.ui.components.waitTurn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.draw.drawBehind
@@ -198,6 +198,7 @@ import io.github.perruzz.stacco.ui.Landing
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import java.time.DayOfWeek
+import io.github.perruzz.stacco.ui.bank.vacationDaysApprox
 
 internal enum class Step { WELCOME, NAME, MODE, HOURS, DAYS, RULES, SHIFTS, BANK, VACATION, SMART, ON_CALL, NOTIFY, DONE }
 
@@ -543,7 +544,7 @@ internal fun OnboardingFlow(onFinish: (SetupAnswers) -> Unit, onRestore: () -> U
                                         icon = DayType.VACATION.icon,
                                         title = stringResource(R.string.settings_vacation),
                                         subtitle = if (annual > 0) {
-                                            stringResource(R.string.vacation_days_approx, vacationDays(annual, dayMinutes))
+                                            vacationDaysApprox(annual, dayMinutes)
                                         } else {
                                             stringResource(R.string.settings_vacation_sub)
                                         },
@@ -958,7 +959,8 @@ private fun PermissionRow(
         trailing = {
             AnimatedContent(
                 targetState = granted,
-                transitionSpec = { (scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn()) togetherWith fadeOut(tween(120)) },
+                transitionSpec = { (scaleIn(spring(dampingRatio = 0.5f, stiffness = 400f)) + fadeIn()) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) },
+                contentAlignment = Alignment.Center,
                 label = "permission",
             ) { on ->
                 when {
@@ -1085,7 +1087,7 @@ private fun WelcomePage() {
         leaf.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 220f))
     }
     LaunchedEffect(Unit) {
-        delay(600)
+        waitTurn(600)
         text.animateTo(1f, tween(1000, easing = Motion.Arrive))
     }
     val time = rememberAmbientTime()
@@ -1177,7 +1179,7 @@ private fun DonePage(name: String, draft: StaccoData, balance: Int, vacationLeft
     val vacation = vacationLeft ?: draft.vacation.annualMinutes.takeIf { it > 0 }
     val lines = buildList {
         if (work.mode == WorkMode.SHIFTS) {
-            add(Triple(Icons.Rounded.Bedtime, pluralStringResource(R.plurals.ob_summary_shifts, work.shifts.size, work.shifts.size), MaterialTheme.colorScheme.primary))
+            add(Triple(Icons.Rounded.Bedtime, if (work.shifts.isEmpty()) stringResource(R.string.shifts_none) else pluralStringResource(R.plurals.ob_summary_shifts, work.shifts.size, work.shifts.size), MaterialTheme.colorScheme.primary))
         } else {
             add(Triple(Icons.Rounded.Schedule, scheduleSummary(work.schedule), MaterialTheme.colorScheme.primary))
         }

@@ -23,6 +23,9 @@ class SkyStage {
     /** Hours the dial is turned by: the light behind it moves along. */
     var turn by mutableFloatStateOf(0f)
 
+    /** From 0 to 1, how far into a page of the settings: the landscape goes on a little with it. */
+    var depth by mutableFloatStateOf(0f)
+
     internal val pulse = Animatable(0f)
     internal var pulseColor by mutableStateOf(Color.White)
 

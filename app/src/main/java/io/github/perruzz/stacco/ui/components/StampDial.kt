@@ -1,6 +1,7 @@
 package io.github.perruzz.stacco.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -96,6 +97,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlin.math.sin
 
 /** Degrees of bezel rotation for one minute. */
@@ -134,7 +136,8 @@ fun StampDial(
     actionLabel: String,
     icon: ImageVector,
     nowSeconds: Int,
-    onStamp: (minutes: Int) -> Unit,
+    /** Records the stamp; false if it was not taken (the second tap of a double one). */
+    onStamp: (minutes: Int) -> Boolean,
     modifier: Modifier = Modifier,
     nowLabel: String = "",
     face: DialFace = StaccoTheme.colors.workFace,
@@ -158,6 +161,9 @@ fun StampDial(
     var userTurning by remember { mutableStateOf(false) }
     var lastTouch by remember { mutableLongStateOf(0L) }
     var lastAngle by remember { mutableFloatStateOf(0f) }
+    // Where the finger has turned the bezel to: [rotation] gets there a moment later, too late for a
+    // finger that lifts right after its last move.
+    val finger = remember { floatArrayOf(0f) }
     val currentStamp by rememberUpdatedState(onStamp)
     val currentTurn by rememberUpdatedState(onTurn)
 
@@ -198,7 +204,7 @@ fun StampDial(
     fun settle() {
         dragging = false
         lastTouch = System.nanoTime()
-        val settled = ((rotation.value / DEG_PER_MINUTE).roundToInt().coerceIn(MIN_OFFSET, MAX_OFFSET)) * DEG_PER_MINUTE
+        val settled = ((finger[0] / DEG_PER_MINUTE).roundToInt().coerceIn(MIN_OFFSET, MAX_OFFSET)) * DEG_PER_MINUTE
         scope.launch { rotation.animateTo(settled, spring(dampingRatio = 0.6f, stiffness = 420f)) }
     }
 
@@ -277,10 +283,11 @@ fun StampDial(
                         lastAngle = angle
                         val min = MIN_OFFSET * DEG_PER_MINUTE
                         val max = MAX_OFFSET * DEG_PER_MINUTE
-                        val current = rotation.value
+                        val current = finger[0]
                         // Rubber band beyond the limits.
                         val resisted = if ((current <= min && delta < 0) || (current >= max && delta > 0)) delta * 0.25f else delta
-                        scope.launch { rotation.snapTo(current + resisted) }
+                        finger[0] = current + resisted
+                        scope.launch { rotation.snapTo(finger[0]) }
                     }
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -300,6 +307,7 @@ fun StampDial(
                         returning = false
                         userTurning = true
                         lastAngle = angleOf(down.position)
+                        finger[0] = rotation.value
                         scope.launch { rotation.stop() }
                         turnTo(start.position)
                         drag(start.id) { change ->
@@ -436,8 +444,8 @@ fun StampDial(
                     }
                 }
                 .clickable(interactionSource = interaction, indication = ripple(color = Color.White)) {
+                    if (!currentStamp(stampMinutes)) return@clickable
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    currentStamp(stampMinutes)
                     scope.launch {
                         burst.snapTo(0f)
                         burst.animateTo(1f, tween(750, easing = FastOutSlowInEasing))
@@ -470,12 +478,16 @@ fun StampDial(
                     color = ink,
                 )
                 AnimatedContent(
-                    targetState = if (offset == 0) nowLabel else describe(offset),
-                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.8f)) },
+                    targetState = offset,
+                    // The minutes change in place: the chip itself changes only between before, now and after.
+                    contentKey = { it.sign },
+                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.8f)) using SizeTransform(clip = false) },
+                    contentAlignment = Alignment.Center,
                     label = "dial-chip",
-                ) { label ->
+                ) { turned ->
+                    val label = if (turned == 0) nowLabel else describe(turned)
                     if (label.isNotEmpty()) {
-                        val past = offset < 0
+                        val past = turned < 0
                         Text(
                             label,
                             style = MaterialTheme.typography.labelMedium,
@@ -483,7 +495,7 @@ fun StampDial(
                             maxLines = 1,
                             modifier = Modifier
                                 .padding(top = 2.dp)
-                                .background(if (past) pastColor else ink.copy(alpha = if (offset > 0) 0.28f else 0.16f), CircleShape)
+                                .background(if (past) pastColor else ink.copy(alpha = if (turned > 0) 0.28f else 0.16f), CircleShape)
                                 .padding(horizontal = 10.dp, vertical = 2.dp),
                         )
                     } else {

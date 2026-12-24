@@ -9,6 +9,7 @@ import io.github.perruzz.stacco.domain.ShiftTemplate
 import io.github.perruzz.stacco.domain.StaccoData
 import io.github.perruzz.stacco.domain.WorkMode
 import io.github.perruzz.stacco.domain.WorkSettings
+import io.github.perruzz.stacco.tile.tileLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -181,5 +182,15 @@ class OutsideRefreshTest {
         assertTrue(BankAlertNotifier.daytime(monday.atTime(7, 0)))
         assertTrue(BankAlertNotifier.daytime(monday.atTime(20, 59)))
         assertFalse(BankAlertNotifier.daytime(monday.atTime(21, 0)))
+    }
+
+    // --- What the tile says, in a dozen letters ---
+
+    @Test
+    fun `a tile says the whole action where it is not cut, the name of the stamp elsewhere`() {
+        assertEquals("Timbra entrata", tileLabel("Timbra entrata", "Entrata"))
+        assertEquals("Fine pausa", tileLabel("Rientro dalla pausa", "Fine pausa"))
+        assertEquals("Break start", tileLabel("Start lunch break", "Break start"))
+        assertEquals("Retorno", tileLabel("Voltar do intervalo", "Retorno"))
     }
 }

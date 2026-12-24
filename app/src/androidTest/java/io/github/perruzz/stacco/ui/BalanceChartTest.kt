@@ -13,13 +13,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.perruzz.stacco.domain.BankLedger
 import io.github.perruzz.stacco.ui.bank.BalanceChart
+import io.github.perruzz.stacco.ui.bank.BalanceHero
 import io.github.perruzz.stacco.ui.bank.Trend
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import org.junit.Assert.assertEquals
@@ -30,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import kotlin.math.abs
 
 /**
  * The cursor of the hour bank's chart, as drawn: under the finger wherever it goes, and gone from
@@ -127,6 +132,56 @@ class BalanceChartTest {
         rule.mainClock.advanceTimeBy(400)
         assertNull(cursor())
         assertNull(looked)
+    }
+
+    @Test
+    fun aLongerPeriodGrowsOutOfTheShapeOnScreen() {
+        val longer = Trend(
+            days = List(91) { today.minusDays(90L - it) },
+            balances = List(91) { if (it == 90) 600 else (it * 37 % 400) - 120 },
+        )
+        var shown by mutableStateOf(trend)
+        rule.setContent {
+            StaccoTheme(darkTheme = false) {
+                Box(Modifier.fillMaxWidth().background(Color.White).graphicsLayer {}.testTag("chart")) { BalanceChart(shown, null, onLook = {}) }
+            }
+        }
+        rule.waitForIdle()
+        fun picture() = chart.captureToImage().toPixelMap().let { p -> IntArray((p.width / 6) * (p.height / 6)) { i -> (p[i % (p.width / 6) * 6, i / (p.width / 6) * 6].green * 255).toInt() } }
+        fun between(a: IntArray, b: IntArray) = a.indices.sumOf { abs(a[it] - b[it]) }
+        rule.mainClock.autoAdvance = false
+        val frames = mutableListOf(picture())
+        shown = longer
+        repeat(30) {
+            rule.mainClock.advanceTimeByFrame()
+            frames += picture()
+        }
+        val steps = frames.zipWithNext { a, b -> between(a, b) }
+        val whole = between(frames.first(), frames.last())
+        assertTrue("the chart did not change", whole > 0)
+        // The new shape used to show whole for a frame, before going back and setting off from the old one.
+        assertTrue("a step of ${steps.max()} on a way of $whole: $steps", steps.max() < whole / 3)
+    }
+
+    @Test
+    fun theDayUnderTheFingerIsNeverCut() {
+        var day by mutableStateOf<Int?>(null)
+        rule.setContent {
+            StaccoTheme(darkTheme = false) { BalanceHero(BankLedger(600, 600, null, emptyList(), trend.days.zip(trend.balances)), trend, day) }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        for (next in listOf<Int?>(4, null, 12, 20)) {
+            day = next
+            repeat(12) {
+                rule.mainClock.advanceTimeByFrame()
+                val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+                for (text in texts) {
+                    val whole = text.boundsInRoot.width >= text.size.width - 1.5f
+                    assertTrue("«${text.config[SemanticsProperties.Text]}» is cut: ${text.boundsInRoot} of ${text.size}", whole)
+                }
+            }
+        }
     }
 
     private companion object {

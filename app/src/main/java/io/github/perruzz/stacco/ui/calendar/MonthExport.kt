@@ -20,7 +20,7 @@ fun csvLabels(context: Context): CsvLabels {
         onCallDays = res.getString(R.string.csv_on_call_days),
         creditedHours = res.getString(R.string.csv_credited_hours),
         recoveryHours = res.getString(R.string.csv_recovery_hours),
-        recoveryOn = { res.getString(R.string.csv_recovery_on, dates.format(it)) },
+        recoveryOn = { Fmt.smooth(res.getString(R.string.csv_recovery_on, dates.format(it))) },
         type = { res.getString(it.label) },
         holiday = { res.getString(it.label) },
         date = { dates.format(it) },
@@ -32,6 +32,6 @@ fun csvLabels(context: Context): CsvLabels {
         vacationDays = res.getString(R.string.csv_vacation_days),
         sickDays = res.getString(R.string.csv_sick_days),
         leaveHours = res.getString(R.string.csv_leave_hours),
-        bankOn = { res.getString(R.string.csv_bank_on, dates.format(it)) },
+        bankOn = { Fmt.smooth(res.getString(R.string.csv_bank_on, dates.format(it))) },
     )
 }

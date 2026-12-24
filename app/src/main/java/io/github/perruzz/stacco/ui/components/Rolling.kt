@@ -34,20 +34,54 @@ import androidx.compose.ui.unit.Constraints
 import io.github.perruzz.stacco.ui.theme.Motion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** One character after the other starts rolling, from the right, like the wheels of a counter. */
 private const val WHEEL_DELAY_MS = 22L
 
-private class Glyph(val char: Char, val small: Boolean) {
-    override fun equals(other: Any?) = other is Glyph && other.char == char && other.small == small
-    override fun hashCode() = char.hashCode() * 2 + if (small) 1 else 0
+private class Glyph(val char: Char, val small: Boolean, val place: Int) {
+    override fun equals(other: Any?) = other is Glyph && other.char == char && other.small == small && other.place == place
+    override fun hashCode() = (char.hashCode() * 2 + if (small) 1 else 0) * 31 + place
+}
+
+/** What [Fmt.duration] and the countdowns write: "−1h 26m", "1h 29m 53s", "45m". */
+private val Duration = Regex("[+\u2212]?(\\d+h)?( ?\\d+m)?( ?\\d+s)?")
+
+/** The units of a duration from the right, each with a hundred places of its own. */
+private const val UNITS = "smh"
+
+/**
+ * The place each character of [text] holds, decreasing from left to right: two texts roll into each
+ * other place by place. In a duration hours stand with hours and minutes with minutes, whatever
+ * comes after them: "1h 29m 53s" becomes "−1h 26m" by losing its seconds, not by turning them into
+ * minutes. Anything else is counted from the right, like the wheels of a counter.
+ */
+internal fun placesOf(text: String): IntArray {
+    val places = IntArray(text.length) { text.length - 1 - it }
+    if (text.isEmpty() || !Duration.matches(text)) return places
+    var unit = 0
+    var next = 0
+    for (i in text.indices.reversed()) {
+        val c = text[i]
+        places[i] = when {
+            c in UNITS -> {
+                unit = UNITS.indexOf(c) * 100
+                next = 1
+                unit
+            }
+            c.isDigit() -> unit + next++
+            c == ' ' -> unit + 99
+            else -> 1_000
+        }
+    }
+    return places
 }
 
 /** One wheel of the counter: the character it is leaving, the one it is reaching and how far it is. */
-private class Wheel(glyph: Glyph?) {
+private class Wheel(val place: Int, glyph: Glyph?) {
+    /** Where it is going, even while it waits for its turn to start. */
+    var goal = glyph
     var from by mutableStateOf<Glyph?>(null)
     var to by mutableStateOf(glyph)
     var upwards by mutableStateOf(true)
@@ -61,37 +95,35 @@ private fun turnOf(glyph: Glyph?): AnimationSpec<Float> =
 
 /** The wheels, the rightmost first: "9:59" becomes "10:00" with a new wheel on the left. */
 private class Counter(glyphs: List<Glyph>) {
-    val wheels = mutableStateListOf<Wheel>().apply { glyphs.asReversed().forEach { add(Wheel(it)) } }
+    val wheels = mutableStateListOf<Wheel>().apply { glyphs.asReversed().forEach { add(Wheel(it.place, it)) } }
 
     fun show(glyphs: List<Glyph>, countingDown: Boolean, scope: CoroutineScope) {
-        val target = glyphs.asReversed()
-        while (wheels.size < target.size) wheels.add(Wheel(null))
+        val target = glyphs.associateBy { it.place }
+        for (place in target.keys.sorted()) {
+            val at = wheels.indexOfFirst { it.place >= place }
+            if (at < 0) wheels.add(Wheel(place, null)) else if (wheels[at].place != place) wheels.add(at, Wheel(place, null))
+        }
         var turn = 0
-        wheels.forEachIndexed { index, wheel ->
-            val next = target.getOrNull(index)
-            if (next == wheel.to && wheel.job?.isActive != true) return@forEachIndexed
+        for (wheel in wheels.toList()) {
+            val next = target[wheel.place]
+            // Already on its way there: left alone. Started over at every change of its neighbours, a
+            // wheel stood still half way, on two figures at once, for as long as the dial was turned.
+            if (next == wheel.goal) continue
+            wheel.goal = next
             wheel.job?.cancel()
             val wait = WHEEL_DELAY_MS * turn++
             wheel.job = scope.launch {
-                if (wait > 0) delay(wait)
-                if (next == wheel.to) {
-                    wheel.progress.animateTo(1f, turnOf(next))
-                    return@launch
+                if (wait > 0) waitTurn(wait)
+                if (next != wheel.to) {
+                    val old = wheel.to
+                    wheel.upwards = (next != null && old != null && next.char > old.char) != countingDown || old == null
+                    wheel.from = old
+                    wheel.to = next
+                    wheel.progress.snapTo(0f)
                 }
-                val old = wheel.to
-                wheel.upwards = (next != null && old != null && next.char > old.char) != countingDown || old == null
-                wheel.from = old
-                wheel.to = next
-                wheel.progress.snapTo(0f)
                 wheel.progress.animateTo(1f, turnOf(next))
-            }
-        }
-        // Wheels the text no longer needs go once they have rolled out.
-        if (wheels.size > target.size) {
-            val running = wheels.drop(target.size).mapNotNull { it.job }
-            scope.launch {
-                running.forEach { it.join() }
-                while (wheels.isNotEmpty() && wheels.last().let { it.to == null && !it.progress.isRunning }) wheels.removeAt(wheels.lastIndex)
+                // A wheel the text no longer needs goes once it has rolled out.
+                if (next == null) wheels.remove(wheel)
             }
         }
     }
@@ -123,9 +155,10 @@ fun RollingText(
     val measurer = rememberTextMeasurer(cacheSize = 40)
     val scope = rememberCoroutineScope()
     val glyphs = remember(text, unitStyle != null, smallFrom) {
-        text.mapIndexed { i, c -> Glyph(c, small = i >= smallFrom || (unitStyle != null && !c.isDigit() && c != ':')) }
+        val places = placesOf(text)
+        text.mapIndexed { i, c -> Glyph(c, small = i >= smallFrom || (unitStyle != null && !c.isDigit() && c != ':'), places[i]) }
     }
-    val counter = remember { Counter(if (rollIn) glyphs.map { Glyph(if (it.char.isDigit()) '0' else it.char, it.small) } else glyphs) }
+    val counter = remember { Counter(if (rollIn) glyphs.map { Glyph(if (it.char.isDigit()) '0' else it.char, it.small, it.place) } else glyphs) }
     LaunchedEffect(glyphs) { counter.show(glyphs, countingDown, scope) }
 
     val face = Face(measurer, style, unitStyle ?: style)
@@ -181,8 +214,8 @@ fun RollingText(
 
 /** The measured characters of a counter, digits and units on the same baseline. */
 private class Face(private val measurer: TextMeasurer, private val style: TextStyle, private val unit: TextStyle) {
-    private val digit = measure(Glyph('0', false))
-    private val letter = if (unit != style) measure(Glyph('0', true)) else digit
+    private val digit = measure(Glyph('0', false, 0))
+    private val letter = if (unit != style) measure(Glyph('0', true, 0)) else digit
     val baseline = maxOf(digit.firstBaseline, letter.firstBaseline)
     val height = baseline + maxOf(digit.size.height - digit.firstBaseline, letter.size.height - letter.firstBaseline)
 

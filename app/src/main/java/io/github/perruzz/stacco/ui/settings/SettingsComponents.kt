@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import io.github.perruzz.stacco.ui.components.IconBubble
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.bouncyClickable
+import io.github.perruzz.stacco.ui.components.wholeWords
+import androidx.compose.foundation.layout.heightIn
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -98,7 +100,7 @@ fun SettingRow(
         content = {
             IconBubble(icon, tint = tint, container = tint.copy(alpha = 0.13f), size = 40.dp)
             Column {
-                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(title, style = MaterialTheme.typography.titleSmall, autoSize = wholeWords(MaterialTheme.typography.titleSmall))
                 if (subtitle != null) {
                     AnimatedContent(
                         targetState = subtitle,
@@ -347,7 +349,8 @@ fun HoldToConfirmButton(
     Box(
         modifier
             .fillMaxWidth()
-            .height(60.dp)
+            // As tall as its text with large fonts, on two lines or more.
+            .heightIn(min = 60.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.errorContainer)
             .drawBehind {
@@ -395,6 +398,8 @@ fun HoldToConfirmButton(
             if (progress.value > 0f) holdingText else text,
             style = MaterialTheme.typography.titleMedium,
             color = if (progress.value > 0.5f) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onErrorContainer,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
 }

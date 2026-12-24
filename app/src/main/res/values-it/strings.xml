@@ -62,7 +62,7 @@
     <string name="toast_stamped_break_out">Buon pranzo! Pausa dalle %1$s</string>
     <string name="toast_stamped_break_in">Di nuovo al lavoro alle %1$s</string>
     <string name="toast_stamped_exit">Uscita timbrata alle %1$s: buona serata!</string>
-    <string name="toast_day_done">Giornata conclusa: %1$s lavorate (%2$s)</string>
+    <string name="toast_day_done">Giornata conclusa: %1$s di lavoro (%2$s)</string>
 
     <!-- Hero -->
     <string name="hero_ready">Iniziamo la giornata?</string>
@@ -102,12 +102,23 @@
     <!-- Bank card & alerts -->
     <string name="bank_card_title">Banca ore</string>
     <string name="bank_card_today">Oggi %1$s</string>
-    <string name="alert_expiry">%1$s scadono il %2$s</string>
+    <plurals name="alert_expiry">
+        <item quantity="one">%1$s scade il %2$s</item>
+        <item quantity="many">%1$s scadono il %2$s</item>
+        <item quantity="other">%1$s scadono il %2$s</item>
+    </plurals>
     <string name="alert_expiry_no_flex">Le ore minime coincidono con quelle giornaliere: per usarle serve un permesso.</string>
+    <string name="alert_expiry_shifts">Con i turni l\'uscita non si anticipa: per usarle serve un permesso.</string>
+    <string name="alert_expiry_last">Non restano giorni in sede per usarle.</string>
+    <plurals name="alert_days_left">
+        <item quantity="one">ne resta %1$d</item>
+        <item quantity="other">ne restano %1$d</item>
+        <item quantity="many">ne restano %1$d</item>
+    </plurals>
     <plurals name="alert_expiry_plan">
-        <item quantity="one">Uscendo fino a %2$s prima ti basta %1$d giorno in sede (ne restano %3$d).</item>
-        <item quantity="other">Uscendo fino a %2$s prima ti servono %1$d giorni in sede (ne restano %3$d).</item>
-        <item quantity="many">Uscendo fino a %2$s prima ti servono %1$d giorni in sede (ne restano %3$d).</item>
+        <item quantity="one">Uscendo fino a %2$s prima ti basta %1$d giorno in sede (%3$s).</item>
+        <item quantity="other">Uscendo fino a %2$s prima ti servono %1$d giorni in sede (%3$s).</item>
+        <item quantity="many">Uscendo fino a %2$s prima ti servono %1$d giorni in sede (%3$s).</item>
     </plurals>
     <plurals name="alert_expiry_risk">
         <item quantity="one">Resta solo %1$d giorno in sede: anche uscendo %2$s prima non riuscirai a usarle tutte.</item>
@@ -252,7 +263,8 @@
     <string name="bank_set_sub">Il saldo di adesso, come risulta in azienda</string>
     <string name="bank_add_title">Nuova rettifica</string>
     <string name="bank_add_sub">Aggiungi o togli tempo dalla banca ore</string>
-    <string name="bank_add_note">Nota (es. straordinario approvato)</string>
+    <string name="bank_add_note">Nota</string>
+    <string name="bank_add_note_hint">Es. straordinario approvato</string>
     <string name="bank_delete_title">Eliminare la rettifica?</string>
     <string name="bank_delete_text">La rettifica di %1$s verrà eliminata e il saldo ricalcolato.</string>
     <string name="bank_positive">In positivo</string>
@@ -419,9 +431,13 @@
     <string name="notif_exit_text">Uscita prevista alle %1$s · hai lavorato %2$s</string>
     <string name="notif_action_exit">Timbra uscita</string>
     <string name="notif_day_done_title">Giornata conclusa 🎉</string>
-    <string name="notif_day_done_text">%1$s lavorate · %2$s in banca ore</string>
+    <string name="notif_day_done_text">%1$s di lavoro · %2$s in banca ore</string>
     <string name="notif_negative_title">Banca ore in negativo: recupera %1$s entro il %2$s</string>
-    <string name="notif_expiry_title">%1$s di banca ore scadono il %2$s</string>
+    <plurals name="notif_expiry_title">
+        <item quantity="one">%1$s di banca ore scade il %2$s</item>
+        <item quantity="many">%1$s di banca ore scadono il %2$s</item>
+        <item quantity="other">%1$s di banca ore scadono il %2$s</item>
+    </plurals>
     <string name="live_exit_at">Stacchi alle %1$s</string>
     <string name="live_text_working">In sede dalle %1$s · pausa %2$s inclusa</string>
     <string name="live_text_back">Rientro dalla pausa alle %1$s</string>
@@ -435,6 +451,7 @@
     <!-- Widget, tile, shortcuts -->
     <string name="widget_description">Orario di uscita, banca ore e timbratura al volo</string>
     <string name="widget_bank">Banca ore %1$s</string>
+    <string name="widget_bank_short">Banca %1$s</string>
     <!-- The example shown in the widget picker. -->
     <string name="widget_preview_bank">Banca ore +1h 10m</string>
     <string name="widget_exit">Stacchi alle</string>
@@ -442,6 +459,9 @@
     <string name="widget_today">Oggi</string>
     <string name="widget_setup">Apri Stacco per iniziare</string>
     <string name="tile_label">Timbra</string>
+    <string name="tile_exit">Stacco %1$s</string>
+    <string name="tile_ready">Da iniziare</string>
+    <string name="tile_done">Conclusa</string>
     <string name="shortcut_stamp_short">Timbra</string>
     <string name="shortcut_stamp_long">Timbra adesso</string>
     <!-- 1.1: dial, shifts, business trips -->
@@ -533,6 +553,7 @@
     <string name="ob_summary_bank">Banca ore: %1$s</string>
     <string name="ob_summary_vacation">Ferie disponibili: %1$s</string>
     <string name="ob_summary_on_call">Reperibilità attiva</string>
+    <string name="shifts_none">Nessun turno</string>
     <plurals name="ob_summary_shifts">
         <item quantity="one">%d turno pronto</item>
         <item quantity="many">%d turni pronti</item>
@@ -552,7 +573,11 @@
     <string name="vacation_setup">Tieni il conto delle ore di ferie: ogni giorno di ferie e ogni ora di permesso le scalano.</string>
     <string name="vacation_setup_action">Imposta ore annue</string>
     <string name="vacation_available">Disponibili oggi</string>
-    <string name="vacation_days_approx">circa %1$s giorni</string>
+    <plurals name="vacation_days_approx">
+        <item quantity="one">circa %1$s giorno</item>
+        <item quantity="many">circa %1$s giorni</item>
+        <item quantity="other">circa %1$s giorni</item>
+    </plurals>
     <string name="vacation_used">Godute</string>
     <string name="vacation_planned">Pianificate</string>
     <string name="vacation_after_planned">Restano</string>
@@ -689,7 +714,7 @@
     <string name="intervention_delete_title">Eliminare l\'intervento?</string>
     <string name="intervention_delete_text">%1$s · il recupero interventi scende di %2$s.</string>
     <string name="intervention_running_short">in corso</string>
-    <string name="intervention_credit">%1$s → %2$s accreditati</string>
+    <string name="intervention_credit">%1$s → %2$s di accredito</string>
     <string name="intervention_end_next_day">Finisce il giorno dopo</string>
     <string name="day_recovery">Recupero interventi</string>
     <string name="day_recovery_sub">Copre le ore del giorno senza toccare banca ore e ferie</string>
@@ -715,7 +740,7 @@
         <item quantity="other">%d giorni</item>
         <item quantity="many">%d giorni</item>
     </plurals>
-    <string name="summary_on_call_credited">%1$s accreditate</string>
+    <string name="summary_on_call_credited">%1$s di accredito</string>
     <string name="on_call_today">Sei reperibile oggi</string>
     <string name="on_call_last_night">Notte di reperibilità di ieri</string>
     <string name="intervention_start_now">Avvia intervento</string>
@@ -725,13 +750,21 @@
     <string name="intervention_notif_text">Iniziato alle %1$s · tocca Termina quando hai finito</string>
     <string name="intervention_chip">Interv.</string>
     <string name="intervention_done_title">Intervento chiuso</string>
-    <string name="intervention_done">%1$s reali → %2$s accreditati</string>
-    <string name="intervention_done_toast">Intervento chiuso · %1$s → %2$s accreditati</string>
+    <string name="intervention_done">%1$s reali → %2$s di accredito</string>
+    <string name="intervention_done_toast">Intervento chiuso · %1$s → %2$s di accredito</string>
     <string name="recovery_title">Recupero interventi</string>
-    <string name="recovery_next_expiry">%1$s scadono il %2$s</string>
+    <plurals name="recovery_next_expiry">
+        <item quantity="one">%1$s scade il %2$s</item>
+        <item quantity="many">%1$s scadono il %2$s</item>
+        <item quantity="other">%1$s scadono il %2$s</item>
+    </plurals>
     <string name="recovery_nothing_expiring">Nessuna scadenza in vista</string>
     <string name="recovery_negative">Hai usato più ore di quelle maturate</string>
-    <string name="recovery_alert_title">%1$s di recupero interventi scadono il %2$s</string>
+    <plurals name="recovery_alert_title">
+        <item quantity="one">%1$s di recupero interventi scade il %2$s</item>
+        <item quantity="many">%1$s di recupero interventi scadono il %2$s</item>
+        <item quantity="other">%1$s di recupero interventi scadono il %2$s</item>
+    </plurals>
     <plurals name="recovery_alert_days">
         <item quantity="one">Resta %d giorno in sede per usarle come recupero.</item>
         <item quantity="other">Restano %d giorni in sede per usarle come recupero.</item>
@@ -741,8 +774,8 @@
     <string name="recovery_bank_sub">Separato dalla banca ore. Le ore di ogni mese si usano entro la fine del secondo mese successivo.</string>
     <string name="recovery_lot">Maturate a %1$s</string>
     <string name="recovery_lot_expiry">scadono il %1$s</string>
-    <string name="recovery_planned">%1$s già pianificate come recupero</string>
-    <string name="recovery_expired">%1$s perse perché non usate in tempo</string>
+    <string name="recovery_planned">%1$s già in programma come recupero</string>
+    <string name="recovery_expired">Recupero perso, non usato in tempo: %1$s</string>
     <string name="recovery_empty">Ancora nessuna ora: ogni intervento le accumula qui.</string>
     <string name="recovery_recent">Ultimi interventi</string>
     <string name="channel_on_call">Interventi in reperibilità</string>

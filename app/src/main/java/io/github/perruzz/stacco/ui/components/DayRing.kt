@@ -103,7 +103,7 @@ fun DayRing(
     markers: List<RingMarker> = emptyList(),
     spans: List<RingSpan> = emptyList(),
     head: RingHead = RingHead.DOT,
-    /** Time past the exit, as a share of a second, golden turn. */
+    /** Time past the exit as golden turns, an hour each (see [goldenLap]). */
     lap: Float = 0f,
     /** From 0 to 1, the leaf of the Stacco mark sprouting on the closed ring. */
     leaf: () -> Float = { 0f },
@@ -117,7 +117,7 @@ fun DayRing(
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 60f),
         label = "ring-progress",
     )
-    val golden by animateFloatAsState(lap.coerceIn(0f, 1f), spring(dampingRatio = 0.9f, stiffness = 60f), label = "ring-lap")
+    val golden by animateFloatAsState(lap.coerceIn(0f, GOLDEN_TURNS), spring(dampingRatio = 0.9f, stiffness = 60f), label = "ring-lap")
     val time = rememberAmbientTime(active = head != RingHead.NONE || flowing)
     val c = StaccoTheme.colors
     val leafColor = c.positive
@@ -127,7 +127,11 @@ fun DayRing(
             val stroke = thickness.toPx()
             val radius = min(size.width, size.height) / 2f - inset.toPx()
             val center = Offset(size.width / 2f, size.height / 2f)
-            val p = animated * intro.value
+            // One line for the day and what goes past it: as it draws itself it closes the ring, then
+            // spills over; later the two never run side by side.
+            val run = (animated + golden) * intro.value
+            val p = min(run, animated)
+            val past = (run - p) * ((animated - 0.97f) / 0.03f).coerceIn(0f, 1f)
 
             drawCircle(trackColor, radius = radius, center = center, style = Stroke(width = stroke))
 
@@ -162,11 +166,7 @@ fun DayRing(
                 }
             }
 
-            if (golden > 0.002f) {
-                rotate(-90f, center) {
-                    ringArc(center, radius + stroke * 0.95f, 0f, golden, stroke * 0.34f, color = c.gold)
-                }
-            }
+            goldenLap(center, radius + stroke * 0.78f, line = stroke * 0.34f, broad = stroke * 0.58f, turns = past, color = c.gold)
 
             leaf().let { grown -> if (grown > 0f) sprout(center, radius, stroke, grown, leafColor) }
 
@@ -181,6 +181,35 @@ fun DayRing(
         contentAlignment = Alignment.Center,
         content = content,
     )
+}
+
+/** How far the golden lap goes: two turns, two hours. */
+internal const val GOLDEN_TURNS = 2f
+
+/** What a day brings to the hour bank as golden turns: an hour a turn, on Today as on the calendar; none when it takes from it. */
+internal fun goldenTurns(minutes: Int): Float = (minutes / 60f).coerceIn(0f, GOLDEN_TURNS)
+
+/**
+ * The time past the hours due: the closed ring spills over into a golden line that goes round
+ * outside it, an hour a turn. The second hour goes over the first and makes it broader; after two
+ * hours it stays as it is, and the number beside it says the rest.
+ *
+ * @param inner where the line begins, going outwards from the [center].
+ * @param line how thick it is in the first hour, [broad] in the second.
+ */
+internal fun DrawScope.goldenLap(center: Offset, inner: Float, line: Float, broad: Float, turns: Float, color: Color) {
+    if (turns <= 0.002f) return
+    fun lap(share: Float, thick: Float) {
+        val radius = inner + thick / 2f
+        // A closed lap has no ends: its round caps would thicken the point where they meet.
+        if (share >= 1f) {
+            drawCircle(color, radius = radius, center = center, style = Stroke(thick))
+        } else if (share > 0f) {
+            rotate(-90f, center) { ringArc(center, radius, 0f, share, thick, color = color) }
+        }
+    }
+    lap(turns.coerceAtMost(1f), line)
+    lap((turns - 1f).coerceAtMost(1f), broad)
 }
 
 /** The point [fraction] of the turn after 12 o'clock. */

@@ -63,6 +63,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.domain.DayRecord
@@ -83,6 +87,8 @@ import io.github.perruzz.stacco.ui.components.IconBubble
 import io.github.perruzz.stacco.ui.components.Pill
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.SectionLabel
+import io.github.perruzz.stacco.ui.components.TextAndValue
+import io.github.perruzz.stacco.ui.components.wholeWords
 import io.github.perruzz.stacco.ui.components.StaccoCard
 import io.github.perruzz.stacco.ui.components.StaccoDialog
 import io.github.perruzz.stacco.ui.components.TimePickerDialog
@@ -93,6 +99,10 @@ import io.github.perruzz.stacco.ui.today.AlertRow
 import io.github.perruzz.stacco.ui.util.Fmt
 import java.time.LocalDate
 import java.time.LocalTime
+import io.github.perruzz.stacco.ui.components.lastWhile
+import io.github.perruzz.stacco.ui.theme.Motion
+import androidx.compose.animation.SizeTransform
+import io.github.perruzz.stacco.ui.util.quantityOf
 
 /** On-call duty everywhere in the app. */
 val OnCallIcon: ImageVector get() = Icons.Rounded.PhoneInTalk
@@ -175,7 +185,10 @@ fun OnCallRules(modifier: Modifier = Modifier) {
     }
 }
 
-/** A tappable row of the day sheet, in the style of its permit row. */
+/**
+ * A tappable row of the day sheet, in the style of its permit row. With [checked] it is a switch as
+ * a whole: TalkBack reads one element, its title and whether it is on.
+ */
 @Composable
 fun SheetRow(
     icon: ImageVector,
@@ -185,27 +198,29 @@ fun SheetRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     container: Color = MaterialTheme.colorScheme.surfaceContainer,
+    checked: Boolean? = null,
     trailing: @Composable RowScope.() -> Unit,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .bouncyClickable(onClick = onClick)
+            .bouncyClickable(role = if (checked != null) Role.Switch else null, onClick = onClick)
+            .then(if (checked != null) Modifier.semantics { toggleableState = ToggleableState(checked) } else Modifier)
             .background(container)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = tint)
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextAndValue(Modifier.weight(1f), value = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }) {
+            Column {
+                Text(title, style = MaterialTheme.typography.titleSmall, autoSize = wholeWords(MaterialTheme.typography.titleSmall))
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        Spacer(Modifier.width(8.dp))
-        trailing()
     }
 }
 
@@ -235,8 +250,9 @@ fun OnCallDaySection(
             subtitle = stringResource(R.string.day_on_call_sub),
             onClick = { onOnCall(!record.onCall) },
             container = if (record.onCall) c.onCall.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainer,
+            checked = record.onCall,
         ) {
-            Switch(checked = record.onCall, onCheckedChange = onOnCall)
+            Switch(checked = record.onCall, onCheckedChange = null)
         }
         record.interventions.sortedBy { it.start }.forEach { intervention ->
             InterventionRow(date, intervention, onClick = { editing = intervention })
@@ -357,7 +373,20 @@ fun InterventionDialog(
         return if (sameDay < from) sameDay + 1440 else sameDay
     }
 
-    StaccoDialog(onDismiss) {
+    StaccoDialog(
+        onDismiss,
+        buttons = {
+            DialogButtons(
+                onDismiss = onDismiss,
+                onConfirm = {
+                    val base = initial ?: Intervention(id = System.currentTimeMillis(), start = start)
+                    onSave(base.copy(start = start, end = end, startSecond = if (start == initial?.start) base.startSecond else 0))
+                },
+                onExtra = onDelete,
+                extraLabel = if (onDelete != null) stringResource(R.string.intervention_delete) else null,
+            )
+        },
+    ) {
         DialogHeader(stringResource(R.string.intervention_title), OnCallIcon, c.onCall, Fmt.longDate(date))
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -371,9 +400,10 @@ fun InterventionDialog(
         val current = end
         val real = current?.let { OnCall.realMinutes(date, Intervention(0, start, it)) }
         AnimatedVisibility(real != null) {
+            val done = lastWhile(real != null, real) ?: 0
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    stringResource(R.string.intervention_done, Fmt.duration(real ?: 0), Fmt.duration(OnCall.credited(real ?: 0))),
+                    stringResource(R.string.intervention_done, Fmt.duration(done), Fmt.duration(OnCall.credited(done))),
                     style = MaterialTheme.typography.titleMedium,
                     color = c.onCall,
                 )
@@ -382,16 +412,6 @@ fun InterventionDialog(
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
-        DialogButtons(
-            onDismiss = onDismiss,
-            onConfirm = {
-                val base = initial ?: Intervention(id = System.currentTimeMillis(), start = start)
-                onSave(base.copy(start = start, end = end, startSecond = if (start == initial?.start) base.startSecond else 0))
-            },
-            onExtra = onDelete,
-            extraLabel = if (onDelete != null) stringResource(R.string.intervention_delete) else null,
-        )
     }
 
     DialogFor(picking) { opening -> when (opening) {
@@ -460,7 +480,7 @@ fun RecoveryDialog(initial: Int, room: Int, available: Int, onDismiss: () -> Uni
     val step = OnCall.RECOVERY_STEP
     var value by remember { mutableIntStateOf(initial.coerceIn(0, room)) }
 
-    StaccoDialog(onDismiss) {
+    StaccoDialog(onDismiss, buttons = { DialogButtons(onDismiss = onDismiss, onConfirm = { onConfirm(value) }) }) {
         DialogHeader(
             stringResource(R.string.day_recovery),
             RecoveryIcon,
@@ -476,7 +496,8 @@ fun RecoveryDialog(initial: Int, room: Int, available: Int, onDismiss: () -> Uni
                 targetState = value,
                 transitionSpec = {
                     val up = targetState > initialState
-                    (fadeIn(tween(220)) + scaleIn(initialScale = if (up) 0.8f else 1.2f)) togetherWith (fadeOut(tween(160)) + scaleOut(targetScale = if (up) 1.2f else 0.8f))
+                    (fadeIn(tween(220)) + scaleIn(initialScale = if (up) 0.8f else 1.2f)) togetherWith (fadeOut(tween(160)) + scaleOut(targetScale = if (up) 1.2f else 0.8f)) using
+                        SizeTransform(clip = false)
                 },
                 label = "recovery-value",
                 modifier = Modifier.weight(1f),
@@ -511,8 +532,6 @@ fun RecoveryDialog(initial: Int, room: Int, available: Int, onDismiss: () -> Uni
                 Text(stringResource(R.string.recovery_over), style = MaterialTheme.typography.bodySmall, color = c.negative)
             }
         }
-        Spacer(Modifier.height(20.dp))
-        DialogButtons(onDismiss = onDismiss, onConfirm = { onConfirm(value) })
     }
 }
 
@@ -539,6 +558,8 @@ fun OnCallCard(state: OnCallState, today: LocalDate, onStart: () -> Unit, onStop
             transitionSpec = { (fadeIn(tween(300)) + scaleIn(initialScale = 0.94f)) togetherWith fadeOut(tween(200)) },
             label = "intervention",
         ) { shown ->
+            // Stopped, the timer goes with the time it had: not back to zero.
+            val seconds = lastWhile(state.running != null, state.runningSeconds)
             if (shown != null) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -546,7 +567,7 @@ fun OnCallCard(state: OnCallState, today: LocalDate, onStart: () -> Unit, onStop
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.intervention_running), style = MaterialTheme.typography.titleSmall, color = c.onCall)
                     }
-                    val running = Fmt.countdownUnits(state.runningSeconds ?: 0)
+                    val running = Fmt.countdownUnits(seconds ?: 0)
                     RollingText(
                         running,
                         style = MaterialTheme.typography.displayLarge,
@@ -581,19 +602,25 @@ fun OnCallCard(state: OnCallState, today: LocalDate, onStart: () -> Unit, onStop
                 )
             }
         }
-        if (state.interventions.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+        // The one just closed makes itself room.
+        Column(Modifier.animateContentSize(Motion.gentle())) {
+            if (state.interventions.isNotEmpty()) Spacer(Modifier.height(10.dp))
             state.interventions.forEach { intervention ->
                 val real = OnCall.realMinutes(state.dutyDate, intervention) ?: 0
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Timer, contentDescription = null, tint = c.onCall, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(timesOf(intervention), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Text(
-                        stringResource(R.string.intervention_credit, Fmt.duration(real), Fmt.duration(OnCall.credited(real))),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    TextAndValue(
+                        Modifier.weight(1f),
+                        oneLine = true,
+                        value = {
+                            Text(
+                                stringResource(R.string.intervention_credit, Fmt.duration(real), Fmt.duration(OnCall.credited(real))),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    ) { Text(timesOf(intervention), style = MaterialTheme.typography.bodyMedium, softWrap = false, maxLines = 1) }
                 }
             }
         }
@@ -635,20 +662,21 @@ fun RecoveryLine(ledger: RecoveryLedger, onOpen: () -> Unit, modifier: Modifier 
     ) {
         Icon(RecoveryIcon, contentDescription = null, tint = c.onCall)
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.recovery_title), style = MaterialTheme.typography.titleSmall)
+        TextAndValue(
+            Modifier.weight(1f),
+            value = { RollingText(Fmt.duration(ledger.balance), style = MaterialTheme.typography.titleLarge, color = if (ledger.balance < 0) c.negative else MaterialTheme.colorScheme.onSurface) },
+        ) { Column {
+            Text(stringResource(R.string.recovery_title), style = MaterialTheme.typography.titleSmall, autoSize = wholeWords(MaterialTheme.typography.titleSmall))
             Text(
                 when {
                     ledger.balance < 0 -> stringResource(R.string.recovery_negative)
-                    next != null -> stringResource(R.string.recovery_next_expiry, Fmt.duration(next.left), Fmt.dayMonth(next.expiry))
+                    next != null -> pluralStringResource(R.plurals.recovery_next_expiry, quantityOf(next.left), Fmt.duration(next.left), Fmt.dayMonth(next.expiry))
                     else -> stringResource(R.string.recovery_nothing_expiring)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (ledger.balance < 0) c.negative else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-        Spacer(Modifier.width(8.dp))
-        RollingText(Fmt.duration(ledger.balance), style = MaterialTheme.typography.titleLarge, color = if (ledger.balance < 0) c.negative else MaterialTheme.colorScheme.onSurface)
+        } }
         Spacer(Modifier.width(6.dp))
         Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
     }
@@ -660,7 +688,7 @@ fun RecoveryAlertBanner(alert: RecoveryAlert, modifier: Modifier = Modifier) {
     AlertRow(
         icon = Icons.Rounded.HourglassBottom,
         color = StaccoTheme.colors.vacation,
-        title = stringResource(R.string.recovery_alert_title, Fmt.duration(alert.minutes), Fmt.dayMonth(alert.expiry)),
+        title = pluralStringResource(R.plurals.recovery_alert_title, quantityOf(alert.minutes), Fmt.duration(alert.minutes), Fmt.dayMonth(alert.expiry)),
         body = if (alert.officeDaysLeft > 0) {
             pluralStringResource(R.plurals.recovery_alert_days, alert.officeDaysLeft, alert.officeDaysLeft)
         } else {
@@ -768,7 +796,7 @@ private fun LotRow(lot: RecoveryLot) {
     Column(Modifier.padding(top = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.recovery_lot, Fmt.monthName(lot.month)), style = MaterialTheme.typography.titleSmall)
+                Text(Fmt.smooth(stringResource(R.string.recovery_lot, Fmt.monthName(lot.month))), style = MaterialTheme.typography.titleSmall)
                 Text(
                     stringResource(R.string.recovery_lot_expiry, Fmt.dayMonth(lot.expiry)),
                     style = MaterialTheme.typography.bodySmall,

@@ -186,7 +186,7 @@ private fun NavItem(tab: MainTab, selected: Boolean, share: Float?, onClick: () 
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 // A hair smaller rather than "Impostazi…", with the largest fonts on the narrowest phones.
-                autoSize = if (LocalDensity.current.fontScale > 1.3f) TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize) else null,
+                autoSize = if (LocalDensity.current.fontScale > 1.3f) TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize) else null,
                 modifier = if (selected) Modifier else Modifier.clearAndSetSemantics { },
             )
         },

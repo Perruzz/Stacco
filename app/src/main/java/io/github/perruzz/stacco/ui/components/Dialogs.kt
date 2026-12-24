@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Placeable
@@ -28,7 +29,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -51,7 +57,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -108,6 +125,8 @@ fun DialogFor(visible: Boolean, content: @Composable () -> Unit) = DialogFor(if 
 @Composable
 fun StaccoDialog(
     onDismiss: () -> Unit,
+    /** Under the content and out of its scrolling: always in sight, in landscape and above the keyboard too. */
+    buttons: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -134,25 +153,68 @@ fun StaccoDialog(
                     slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { it / 14 },
                 exit = fadeOut(tween(150)) + scaleOut(tween(180), targetScale = 0.93f) + slideOutVertically(tween(180)) { it / 20 },
             ) {
+                // A phone in landscape has little height: all of it goes to what the dialog asks.
+                val short = shortWindow()
                 Surface(
                     shape = RoundedCornerShape(34.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
-                        .padding(20.dp)
+                        .padding(horizontal = 20.dp, vertical = if (short) 6.dp else 20.dp)
                         .widthIn(max = 440.dp)
                         .fillMaxWidth()
                         // A tap on the card stays on the card.
                         .pointerInput(Unit) { detectTapGestures { } },
                 ) {
-                    Column(
-                        Modifier
-                            .verticalScroll(rememberScrollState())
-                            .padding(24.dp),
-                        content = content,
-                    )
+                    Column {
+                        val scroll = rememberScrollState()
+                        Column(
+                            Modifier
+                                .weight(1f, fill = false)
+                                .fadingEdges(scroll, MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .verticalScroll(scroll)
+                                .padding(start = 24.dp, top = if (short) 16.dp else 24.dp, end = 24.dp, bottom = if (buttons == null) 24.dp else 6.dp),
+                            content = content,
+                        )
+                        if (buttons != null) Box(Modifier.padding(start = 24.dp, top = if (short) 8.dp else 14.dp, end = 24.dp, bottom = if (short) 14.dp else 22.dp)) { buttons() }
+                    }
                 }
             }
         }
+    }
+}
+
+/** A phone in landscape: little height, all of it for what has to be read. */
+@Composable
+internal fun shortWindow(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+
+/** For a field low in a page: with the keyboard up it stays in sight with some room [below], not against the edge. */
+@Composable
+internal fun Modifier.keepInSightWith(below: Dp): Modifier {
+    val view = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime.getBottom(density)
+    LaunchedEffect(focused, keyboard, size) {
+        if (focused && keyboard > 0) view.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + with(density) { below.toPx() }))
+    }
+    return this
+        .bringIntoViewRequester(view)
+        .onSizeChanged { size = it }
+        .onFocusChanged { focused = it.isFocused }
+}
+
+/** What scrolls out of a dialog fades into [color] at its edges, instead of being cut there. */
+private fun Modifier.fadingEdges(scroll: ScrollState, color: Color): Modifier = drawWithContent {
+    drawContent()
+    val edge = 22.dp.toPx()
+    val clear = color.copy(alpha = 0f)
+    val above = (scroll.value / edge).coerceIn(0f, 1f)
+    if (above > 0f) drawRect(Brush.verticalGradient(listOf(color, clear), endY = edge), size = Size(size.width, edge), alpha = above)
+    val below = ((scroll.maxValue - scroll.value) / edge).coerceIn(0f, 1f)
+    if (below > 0f) {
+        val from = size.height - edge
+        drawRect(Brush.verticalGradient(listOf(clear, color), startY = from, endY = size.height), Offset(0f, from), Size(size.width, edge), alpha = below)
     }
 }
 
@@ -271,7 +333,17 @@ fun TimePickerDialog(
         minute = total % 60
     }
 
-    StaccoDialog(onDismiss) {
+    StaccoDialog(
+        onDismiss,
+        buttons = {
+            DialogButtons(
+                onDismiss = onDismiss,
+                onConfirm = { onConfirm(hour * 60 + minute) },
+                onExtra = onClear,
+                extraLabel = if (onClear != null) stringResource(R.string.action_remove) else null,
+            )
+        },
+    ) {
         DialogHeader(title, icon, tint, subtitle)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -294,13 +366,6 @@ fun TimePickerDialog(
             )
             Pill("+5m", onClick = { shift(5) })
         }
-        Spacer(Modifier.height(20.dp))
-        DialogButtons(
-            onDismiss = onDismiss,
-            onConfirm = { onConfirm(hour * 60 + minute) },
-            onExtra = onClear,
-            extraLabel = if (onClear != null) stringResource(R.string.action_remove) else null,
-        )
     }
 }
 
@@ -324,7 +389,17 @@ fun DayOfYearPickerDialog(
     val shown = day.coerceAtMost(maxDay)
     val locale = LocalConfiguration.current.locales[0]
 
-    StaccoDialog(onDismiss) {
+    StaccoDialog(
+        onDismiss,
+        buttons = {
+            DialogButtons(
+                onDismiss = onDismiss,
+                onConfirm = { onConfirm(month * 100 + shown) },
+                onExtra = onClear,
+                extraLabel = if (onClear != null) stringResource(R.string.action_remove) else null,
+            )
+        },
+    ) {
         DialogHeader(title, icon, tint, subtitle)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -350,18 +425,11 @@ fun DayOfYearPickerDialog(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            stringResource(R.string.patron_every_year, Fmt.dayMonth(LocalDate.of(2024, month, shown), locale)),
+            Fmt.smooth(stringResource(R.string.patron_every_year, Fmt.dayMonth(LocalDate.of(2024, month, shown), locale)), locale),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(20.dp))
-        DialogButtons(
-            onDismiss = onDismiss,
-            onConfirm = { onConfirm(month * 100 + shown) },
-            onExtra = onClear,
-            extraLabel = if (onClear != null) stringResource(R.string.action_remove) else null,
         )
     }
 }
@@ -386,7 +454,7 @@ fun DurationPickerDialog(
     var minutes by remember { mutableIntStateOf(start % 60) }
     val value = (hours * 60 + minutes) * if (negative) -1 else 1
 
-    StaccoDialog(onDismiss) {
+    StaccoDialog(onDismiss, buttons = { DialogButtons(onDismiss = onDismiss, onConfirm = { onConfirm(value) }) }) {
         DialogHeader(title, icon, tint, subtitle)
         Spacer(Modifier.height(16.dp))
         if (allowNegative) {
@@ -422,8 +490,6 @@ fun DurationPickerDialog(
             modifier = Modifier.fillMaxWidth(),
         )
         extraContent?.invoke(this, value)
-        Spacer(Modifier.height(20.dp))
-        DialogButtons(onDismiss = onDismiss, onConfirm = { onConfirm(value) })
     }
 }
 
@@ -437,7 +503,7 @@ fun ConfirmDialog(
     icon: ImageVector? = null,
     destructive: Boolean = false,
 ) {
-    StaccoDialog(onDismiss) {
+    StaccoDialog(onDismiss, buttons = { DialogButtons(onDismiss = onDismiss, onConfirm = onConfirm, confirmLabel = confirmLabel, destructive = destructive) }) {
         DialogHeader(
             title = title,
             icon = icon,
@@ -445,8 +511,6 @@ fun ConfirmDialog(
         )
         Spacer(Modifier.height(12.dp))
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
-        DialogButtons(onDismiss = onDismiss, onConfirm = onConfirm, confirmLabel = confirmLabel, destructive = destructive)
     }
 }
 
@@ -461,7 +525,7 @@ fun TextInputDialog(
     singleLine: Boolean = true,
 ) {
     var text by remember { mutableStateOf(initial) }
-    StaccoDialog(onDismiss) {
+    StaccoDialog(onDismiss, buttons = { DialogButtons(onDismiss = onDismiss, onConfirm = { onConfirm(text.trim()) }, confirmLabel = stringResource(R.string.action_save)) }) {
         DialogHeader(title, icon, MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
@@ -474,8 +538,6 @@ fun TextInputDialog(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(20.dp))
-        DialogButtons(onDismiss = onDismiss, onConfirm = { onConfirm(text.trim()) }, confirmLabel = stringResource(R.string.action_save))
     }
 }
 

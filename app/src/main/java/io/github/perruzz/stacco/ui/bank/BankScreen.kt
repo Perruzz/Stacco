@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -74,6 +75,7 @@ import io.github.perruzz.stacco.domain.AlertPlanner
 import io.github.perruzz.stacco.domain.BankLedger
 import io.github.perruzz.stacco.domain.Movement
 import io.github.perruzz.stacco.domain.MovementKind
+import io.github.perruzz.stacco.domain.RecoveryLedger
 import io.github.perruzz.stacco.domain.VacationCalculator
 import io.github.perruzz.stacco.domain.WorkCalendar
 import io.github.perruzz.stacco.ui.MainViewModel
@@ -90,6 +92,7 @@ import io.github.perruzz.stacco.ui.today.AlertBanner
 import io.github.perruzz.stacco.ui.today.Appear
 import io.github.perruzz.stacco.ui.util.Fmt
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -113,6 +116,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import io.github.perruzz.stacco.domain.BankAlert
 import io.github.perruzz.stacco.ui.components.DialogFor
+import io.github.perruzz.stacco.ui.components.keepInSightWith
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.perruzz.stacco.ui.theme.HeroNumber
 import io.github.perruzz.stacco.ui.theme.HeroUnit
 import io.github.perruzz.stacco.ui.theme.Motion
@@ -127,10 +133,11 @@ import kotlin.math.min
 @Composable
 fun BankScreen(viewModel: MainViewModel) {
     val dataState by viewModel.data.collectAsStateWithLifecycle()
-    val ledger by viewModel.ledger.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val todayDone by viewModel.todayDone.collectAsStateWithLifecycle()
-    val recovery by viewModel.recovery.collectAsStateWithLifecycle()
     val data = dataState ?: return
+    val ledger = accounts?.ledger ?: BankLedger.EMPTY
+    val recovery = accounts?.recovery ?: RecoveryLedger.EMPTY
     val today = LocalDate.now()
 
     var setting by remember { mutableStateOf(false) }
@@ -361,14 +368,21 @@ private fun trendOf(ledger: BankLedger, range: Int, today: LocalDate): Trend {
 
 /** The balance in big figures on the sky; with a finger on the chart, that of the day it points at. */
 @Composable
-private fun BalanceHero(ledger: BankLedger, trend: Trend, looked: Int?) {
+internal fun BalanceHero(ledger: BankLedger, trend: Trend, looked: Int?) {
     val balance = looked?.let { trend.balances.getOrNull(it) } ?: ledger.balance
     val ink by animateColorAsState(deltaColor(balance), tween(260), label = "balance")
     val day = looked?.let { trend.days.getOrNull(it) }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.bank_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(10.dp))
-        AnimatedContent(day, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }, contentKey = { it != null }, contentAlignment = Alignment.Center, label = "balance-day") { shown ->
+        // Not cut to its size, which runs after that of the date: "omenica 4 ottobr" under the finger.
+        AnimatedContent(
+            day,
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false) },
+            contentKey = { it != null },
+            contentAlignment = Alignment.Center,
+            label = "balance-day",
+        ) { shown ->
             Text(
                 if (shown == null) stringResource(R.string.bank_balance) else Fmt.longDate(shown),
                 style = MaterialTheme.typography.titleMedium,
@@ -397,6 +411,17 @@ private const val SAMPLES = 121
 
 /** A trend as heights from 0 (bottom) to 1 (top), with the height of the zero line. */
 private class Curve(val heights: FloatArray, val zero: Float)
+
+/** One curve turning into another, as far as [progress] says. */
+private class Morph(val from: Curve, val to: Curve) {
+    val progress = Animatable(if (from === to) 1f else 0f)
+
+    fun height(i: Int) = from.heights[i] + (to.heights[i] - from.heights[i]) * progress.value
+    val zero: Float get() = from.zero + (to.zero - from.zero) * progress.value
+
+    /** The shape on screen now, even halfway between the two. */
+    fun now() = Curve(FloatArray(SAMPLES) { height(it) }, zero)
+}
 
 private fun curveOf(trend: Trend): Curve {
     val values = trend.balances
@@ -435,20 +460,14 @@ internal fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mo
     val axis = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
     val ink = MaterialTheme.colorScheme.onSurface
     val haptics = LocalHapticFeedback.current
-    val target = remember(trend) { curveOf(trend) }
-    val curves = remember { arrayOf(target, target) }
-    val morph = remember { Animatable(1f) }
-    if (curves[1] !== target) {
-        // From the shape on screen, even halfway between two.
-        val m = morph.value
-        curves[0] = Curve(FloatArray(SAMPLES) { curves[0].heights[it] + (curves[1].heights[it] - curves[0].heights[it]) * m }, curves[0].zero + (curves[1].zero - curves[0].zero) * m)
-        curves[1] = target
+    // Each new period starts from the shape on screen, with a progress of its own that is at zero from
+    // the first frame: with one for all of them, the new shape flashed whole before setting off.
+    val last = remember { arrayOfNulls<Morph>(1) }
+    val morph = remember(trend) {
+        val target = curveOf(trend)
+        Snapshot.withoutReadObservation { Morph(last[0]?.now() ?: target, target) }.also { last[0] = it }
     }
-    LaunchedEffect(target) {
-        if (curves[0] === target) return@LaunchedEffect
-        morph.snapTo(0f)
-        morph.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 160f))
-    }
+    LaunchedEffect(morph) { morph.progress.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 160f)) }
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(1400, delayMillis = 120, easing = Motion.Travel)) }
     val touch by animateFloatAsState(if (looked != null) 1f else 0f, tween(180), label = "chart-touch")
@@ -510,10 +529,9 @@ internal fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mo
             val w = size.width - 2 * pad
             val top = 14.dp.toPx()
             val h = size.height - top - 6.dp.toPx()
-            val m = morph.value
-            fun heightAt(i: Int) = curves[0].heights[i] + (curves[1].heights[i] - curves[0].heights[i]) * m
+            fun heightAt(i: Int) = morph.height(i)
             fun y(height: Float) = top + h * (1f - height)
-            val zeroY = y(curves[0].zero + (curves[1].zero - curves[0].zero) * m)
+            val zeroY = y(morph.zero)
 
             line.rewind()
             area.rewind()
@@ -685,9 +703,11 @@ private fun AdjustmentDialog(onDismiss: () -> Unit, onConfirm: (Int, String) -> 
                 value = note,
                 onValueChange = { note = it.take(60) },
                 label = { Text(stringResource(R.string.bank_add_note)) },
+                placeholder = { Text(stringResource(R.string.bank_add_note_hint), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().keepInSightWith(below = 14.dp),
             )
         },
     )

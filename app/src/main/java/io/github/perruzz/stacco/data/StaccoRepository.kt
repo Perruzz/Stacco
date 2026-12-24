@@ -1,6 +1,8 @@
 package io.github.perruzz.stacco.data
 
+import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
@@ -128,9 +130,12 @@ class StaccoRepository(private val store: DataStore<StaccoData>) {
         update { it.withDay(date, transform) }
     }
 
-    /** Sets (or clears) a stamp; a time earlier than the entry belongs to the next day. */
+    /** Sets (or clears) a stamp by hand; a time earlier than the entry belongs to the next day. */
     suspend fun setStamp(date: LocalDate, slot: StampSlot, minutes: Int?) {
-        updateDay(date) { day -> day.with(slot, minutes?.let { Engine.normalizeStamp(day, slot, it) }) }
+        update { data ->
+            val shift = WorkCalendar.from(data).shift(date)
+            data.withDay(date) { day -> Engine.withStamp(day, slot, minutes, shift) }
+        }
     }
 
     /** Result of a stamp: what was recorded, where, and the day as it was before. */
@@ -452,9 +457,45 @@ object Backup {
      * "schemaVersion" together with the work settings. Backups of every version since 1.0 read,
      * also once an editor has saved them again; impossible values are brought back in range.
      */
-    fun decode(text: String): StaccoData? = runCatching {
-        val root = StaccoJson.parseToJsonElement(text.removePrefix(BOM)).jsonObject
+    fun decode(text: String): StaccoData? {
+        val json = text.removePrefix(BOM)
+        return parse(json) ?: firstObject(json)?.let(::parse)
+    }
+
+    private fun parse(json: String): StaccoData? = runCatching {
+        val root = StaccoJson.parseToJsonElement(json).jsonObject
         if ("schemaVersion" !in root || "work" !in root) return null
         Sanitizer.clean(StaccoJson.decodeFromJsonElement(StaccoData.serializer(), root))
     }.getOrNull()
+
+    /**
+     * The first whole object of [json], when there is something after it: up to 3.0.0 a backup saved
+     * over a longer file kept the end of that one (see [replaceFile]), and would no longer read.
+     */
+    private fun firstObject(json: String): String? {
+        var depth = 0
+        var quoted = false
+        var escaped = false
+        json.forEachIndexed { i, c ->
+            when {
+                escaped -> escaped = false
+                quoted -> if (c == '\\') escaped = true else if (c == '"') quoted = false
+                c == '"' -> quoted = true
+                c == '{' -> depth++
+                c == '}' -> if (--depth == 0) return json.substring(0, i + 1).takeIf { it.length < json.length }
+            }
+        }
+        return null
+    }
+}
+
+/**
+ * Writes [text] to the file picked at [uri], with nothing left of what was there; false if it could
+ * not be written. Opened just to write ("w"), since Android 10 a file keeps the end of what it had when
+ * that was longer: a backup saved over an older one could not be read any more.
+ */
+fun ContentResolver.replaceFile(uri: Uri, text: String): Boolean {
+    // "wt" also empties it; a storage that does not know the mode is asked the plain one.
+    val file = runCatching { openOutputStream(uri, "wt") }.getOrNull() ?: runCatching { openOutputStream(uri) }.getOrNull() ?: return false
+    return runCatching { file.use { it.write(text.toByteArray()) } }.isSuccess
 }

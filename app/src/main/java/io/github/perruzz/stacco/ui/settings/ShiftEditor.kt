@@ -143,7 +143,19 @@ fun ShiftEditorDialog(
     var picking by remember { mutableStateOf<Int?>(null) }
     val draft = ShiftTemplate(initial?.id ?: "s${System.currentTimeMillis()}", name.trim(), start, end, breakMinutes, color)
 
-    StaccoDialog(onDismiss) {
+    StaccoDialog(
+        onDismiss,
+        buttons = {
+            DialogButtons(
+                onDismiss = onDismiss,
+                onConfirm = { onSave(draft) },
+                confirmLabel = stringResource(R.string.action_save),
+                onExtra = onDelete,
+                extraLabel = stringResource(R.string.action_delete),
+                confirmEnabled = name.isNotBlank() && draft.durationMinutes > 0,
+            )
+        },
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(Icons.Rounded.Schedule, tint = shiftColor(color), container = shiftColor(color).copy(alpha = 0.16f), size = 44.dp)
             Spacer(Modifier.width(14.dp))
@@ -220,15 +232,6 @@ fun ShiftEditorDialog(
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
-        DialogButtons(
-            onDismiss = onDismiss,
-            onConfirm = { onSave(draft) },
-            confirmLabel = stringResource(R.string.action_save),
-            onExtra = onDelete,
-            extraLabel = stringResource(R.string.action_delete),
-            confirmEnabled = name.isNotBlank() && draft.durationMinutes > 0,
-        )
     }
 
     DialogFor(picking) { which ->

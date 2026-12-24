@@ -58,7 +58,7 @@ Che cosa dice l'anello:
 | Verde | Il tempo lavorato |
 | Sabbia | La pausa |
 | Sole (luna di notte) | Tu, adesso. Quando torna in cima puoi staccare |
-| Secondo giro dorato | I minuti in più, oltre l'orario |
+| Secondo giro dorato | I minuti in più, oltre l'orario: un giro intero vale un'ora, dalla seconda ora si allarga |
 
 Sotto la ghiera scegli quale uscita vuoi vedere: **Standard**, oppure **Con banca ore**, cioè quanto prima puoi andare via usando le ore che hai da parte.
 
@@ -85,7 +85,7 @@ Sotto la ghiera scegli quale uscita vuoi vedere: **Standard**, oppure **Con banc
   <img src="screenshots/it/select.webp" width="30%" alt="Quattro giorni selezionati da segnare come ferie">
 </p>
 
-**Leggere il mese.** Un anello è un giorno in sede: pieno se hai fatto le ore dovute, con sotto i minuti guadagnati o persi. Un nastro colorato è un altro tipo di giornata: smart working, trasferta, ferie, malattia, festività.
+**Leggere il mese.** Un anello è un giorno in sede: pieno se hai fatto le ore dovute, con sotto i minuti guadagnati o persi. L'arco dorato che gli gira intorno è il tempo in più: un giro intero vale un'ora, dalla seconda ora si allarga. Un nastro colorato è un altro tipo di giornata: smart working, trasferta, ferie, malattia, festività.
 
 **Un giorno.** Toccalo per correggere le timbrature, aggiungere un permesso o una nota, cambiare tipo di giornata.
 

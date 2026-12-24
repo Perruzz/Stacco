@@ -103,11 +103,20 @@
     <!-- Bank card & alerts -->
     <string name="bank_card_title">Hour bank</string>
     <string name="bank_card_today">Today %1$s</string>
-    <string name="alert_expiry">%1$s expire on %2$s</string>
+    <plurals name="alert_expiry">
+        <item quantity="one">%1$s expires on %2$s</item>
+        <item quantity="other">%1$s expire on %2$s</item>
+    </plurals>
     <string name="alert_expiry_no_flex">Minimum and daily hours are the same: you need a leave request to use them.</string>
+    <string name="alert_expiry_shifts">With shifts you cannot leave early: you need a leave request to use them.</string>
+    <string name="alert_expiry_last">No office days left to use them.</string>
+    <plurals name="alert_days_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
     <plurals name="alert_expiry_plan">
-        <item quantity="one">Leaving up to %2$s early, %1$d office day is enough (%3$d left).</item>
-        <item quantity="other">Leaving up to %2$s early, you need %1$d office days (%3$d left).</item>
+        <item quantity="one">Leaving up to %2$s early, %1$d office day is enough (%3$s).</item>
+        <item quantity="other">Leaving up to %2$s early, you need %1$d office days (%3$s).</item>
     </plurals>
     <plurals name="alert_expiry_risk">
         <item quantity="one">Only %1$d office day left: even leaving %2$s early you won\'t use them all.</item>
@@ -245,7 +254,8 @@
     <string name="bank_set_sub">Your balance right now, as your company shows it</string>
     <string name="bank_add_title">New adjustment</string>
     <string name="bank_add_sub">Add or remove time from the hour bank</string>
-    <string name="bank_add_note">Note (e.g. approved overtime)</string>
+    <string name="bank_add_note">Note</string>
+    <string name="bank_add_note_hint">E.g. approved overtime</string>
     <string name="bank_delete_title">Delete the adjustment?</string>
     <string name="bank_delete_text">The %1$s adjustment will be deleted and the balance recalculated.</string>
     <string name="bank_positive">Positive</string>
@@ -414,7 +424,10 @@
     <string name="notif_day_done_title">Day done 🎉</string>
     <string name="notif_day_done_text">%1$s worked · %2$s to the hour bank</string>
     <string name="notif_negative_title">Negative hour bank: recover %1$s by %2$s</string>
-    <string name="notif_expiry_title">%1$s of hour bank expire on %2$s</string>
+    <plurals name="notif_expiry_title">
+        <item quantity="one">%1$s of hour bank expires on %2$s</item>
+        <item quantity="other">%1$s of hour bank expire on %2$s</item>
+    </plurals>
     <string name="live_exit_at">You leave at %1$s</string>
     <string name="live_text_working">At the office since %1$s · %2$s break included</string>
     <string name="live_text_back">Back from break at %1$s</string>
@@ -428,6 +441,7 @@
     <!-- Widget, tile, shortcuts -->
     <string name="widget_description">Exit time, hour bank and one-tap stamping</string>
     <string name="widget_bank">Hour bank %1$s</string>
+    <string name="widget_bank_short">Bank %1$s</string>
     <!-- The example shown in the widget picker. -->
     <string name="widget_preview_bank">Hour bank +1h 10m</string>
     <string name="widget_preview_time" translatable="false">17:12</string>
@@ -436,6 +450,9 @@
     <string name="widget_today">Today</string>
     <string name="widget_setup">Open Stacco to get started</string>
     <string name="tile_label">Stamp</string>
+    <string name="tile_exit">Out at %1$s</string>
+    <string name="tile_ready">Not started</string>
+    <string name="tile_done">Day done</string>
     <string name="shortcut_stamp_short">Stamp</string>
     <string name="shortcut_stamp_long">Stamp now</string>
     <!-- 1.1: dial, shifts, business trips -->
@@ -525,6 +542,7 @@
     <string name="ob_summary_bank">Hour bank: %1$s</string>
     <string name="ob_summary_vacation">Vacation left: %1$s</string>
     <string name="ob_summary_on_call">On-call duty on</string>
+    <string name="shifts_none">No shifts</string>
     <plurals name="ob_summary_shifts">
         <item quantity="one">%d shift ready</item>
         <item quantity="other">%d shifts ready</item>
@@ -542,7 +560,10 @@
     <string name="vacation_setup">Keep track of your vacation hours: every vacation day and every hour of leave is taken from them.</string>
     <string name="vacation_setup_action">Set yearly hours</string>
     <string name="vacation_available">Available today</string>
-    <string name="vacation_days_approx">about %1$s days</string>
+    <plurals name="vacation_days_approx">
+        <item quantity="one">about %1$s day</item>
+        <item quantity="other">about %1$s days</item>
+    </plurals>
     <string name="vacation_used">Taken</string>
     <string name="vacation_planned">Planned</string>
     <string name="vacation_after_planned">Left</string>
@@ -712,10 +733,16 @@
     <string name="intervention_done">%1$s real → %2$s credited</string>
     <string name="intervention_done_toast">Intervention closed · %1$s → %2$s credited</string>
     <string name="recovery_title">Intervention recovery</string>
-    <string name="recovery_next_expiry">%1$s expire on %2$s</string>
+    <plurals name="recovery_next_expiry">
+        <item quantity="one">%1$s expires on %2$s</item>
+        <item quantity="other">%1$s expire on %2$s</item>
+    </plurals>
     <string name="recovery_nothing_expiring">Nothing about to expire</string>
     <string name="recovery_negative">You used more hours than you earned</string>
-    <string name="recovery_alert_title">%1$s of intervention recovery expire on %2$s</string>
+    <plurals name="recovery_alert_title">
+        <item quantity="one">%1$s of intervention recovery expires on %2$s</item>
+        <item quantity="other">%1$s of intervention recovery expire on %2$s</item>
+    </plurals>
     <plurals name="recovery_alert_days">
         <item quantity="one">%d office day left to take them as recovery.</item>
         <item quantity="other">%d office days left to take them as recovery.</item>

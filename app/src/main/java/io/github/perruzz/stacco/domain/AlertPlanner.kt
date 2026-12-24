@@ -25,6 +25,8 @@ sealed interface BankAlert {
         val maxPerDay: Int,
         val atRisk: Boolean,
         override val inWindow: Boolean,
+        /** Shift work: the day ends with its shift, there is no leaving early to use the hours. */
+        val shifts: Boolean = false,
     ) : BankAlert
 }
 
@@ -111,6 +113,7 @@ object AlertPlanner {
                 maxPerDay = flex,
                 atRisk = flex == 0 || needed > left,
                 inWindow = left <= needed + bank.alertLeadDays,
+                shifts = work.mode == WorkMode.SHIFTS,
             )
         }
         return alerts

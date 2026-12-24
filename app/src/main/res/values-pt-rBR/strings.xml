@@ -101,12 +101,23 @@
     <!-- Bank card & alerts -->
     <string name="bank_card_title">Banco de horas</string>
     <string name="bank_card_today">Hoje %1$s</string>
-    <string name="alert_expiry">%1$s vencem em %2$s</string>
+    <plurals name="alert_expiry">
+        <item quantity="one">%1$s vence em %2$s</item>
+        <item quantity="many">%1$s vencem em %2$s</item>
+        <item quantity="other">%1$s vencem em %2$s</item>
+    </plurals>
     <string name="alert_expiry_no_flex">As horas mínimas são iguais às diárias: para usar esse saldo, é preciso pedir uma ausência.</string>
+    <string name="alert_expiry_shifts">Com turnos não dá para sair mais cedo: para usar esse saldo, é preciso pedir uma ausência.</string>
+    <string name="alert_expiry_last">Não restam dias presenciais para usá-las.</string>
+    <plurals name="alert_days_left">
+        <item quantity="one">resta %1$d</item>
+        <item quantity="many">restam %1$d</item>
+        <item quantity="other">restam %1$d</item>
+    </plurals>
     <plurals name="alert_expiry_plan">
-        <item quantity="one">Saindo até %2$s mais cedo, basta %1$d dia presencial (restam %3$d).</item>
-        <item quantity="many">Saindo até %2$s mais cedo, você precisa de %1$d dias presenciais (restam %3$d).</item>
-        <item quantity="other">Saindo até %2$s mais cedo, você precisa de %1$d dias presenciais (restam %3$d).</item>
+        <item quantity="one">Saindo até %2$s mais cedo, basta %1$d dia presencial (%3$s).</item>
+        <item quantity="many">Saindo até %2$s mais cedo, você precisa de %1$d dias presenciais (%3$s).</item>
+        <item quantity="other">Saindo até %2$s mais cedo, você precisa de %1$d dias presenciais (%3$s).</item>
     </plurals>
     <plurals name="alert_expiry_risk">
         <item quantity="one">Dias presenciais restantes: %1$d. Mesmo saindo %2$s mais cedo, você não vai conseguir usar tudo.</item>
@@ -251,7 +262,8 @@
     <string name="bank_set_sub">O saldo de agora, como consta na empresa</string>
     <string name="bank_add_title">Novo ajuste</string>
     <string name="bank_add_sub">Adicione ou tire tempo do banco de horas</string>
-    <string name="bank_add_note">Observação (ex.: hora extra aprovada)</string>
+    <string name="bank_add_note">Observação</string>
+    <string name="bank_add_note_hint">Ex.: hora extra aprovada</string>
     <string name="bank_delete_title">Excluir o ajuste?</string>
     <string name="bank_delete_text">O ajuste de %1$s será excluído e o saldo será recalculado.</string>
     <string name="bank_positive">Positivo</string>
@@ -420,7 +432,11 @@
     <string name="notif_day_done_title">Dia concluído 🎉</string>
     <string name="notif_day_done_text">Você trabalhou %1$s · %2$s no banco de horas</string>
     <string name="notif_negative_title">Banco de horas negativo: reponha %1$s até %2$s</string>
-    <string name="notif_expiry_title">%1$s do banco de horas vencem em %2$s</string>
+    <plurals name="notif_expiry_title">
+        <item quantity="one">%1$s do banco de horas vence em %2$s</item>
+        <item quantity="many">%1$s do banco de horas vencem em %2$s</item>
+        <item quantity="other">%1$s do banco de horas vencem em %2$s</item>
+    </plurals>
     <string name="live_exit_at">Você sai às %1$s</string>
     <string name="live_text_working">No trabalho desde as %1$s · com %2$s de intervalo</string>
     <string name="live_text_back">De volta do intervalo às %1$s</string>
@@ -434,6 +450,7 @@
     <!-- Widget, tile, shortcuts -->
     <string name="widget_description">Horário de saída, banco de horas e ponto com um toque</string>
     <string name="widget_bank">Banco de horas %1$s</string>
+    <string name="widget_bank_short">Banco %1$s</string>
     <!-- The example shown in the widget picker. -->
     <string name="widget_preview_bank">Banco de horas +1h 10m</string>
     <string name="widget_exit">Você sai às</string>
@@ -441,6 +458,9 @@
     <string name="widget_today">Hoje</string>
     <string name="widget_setup">Abra o Stacco para começar</string>
     <string name="tile_label">Bater ponto</string>
+    <string name="tile_exit">Saída %1$s</string>
+    <string name="tile_ready">Não iniciado</string>
+    <string name="tile_done">Dia concluído</string>
     <string name="shortcut_stamp_short">Bater ponto</string>
     <string name="shortcut_stamp_long">Bater ponto agora</string>
     <!-- 1.1: dial, shifts, business trips -->
@@ -532,6 +552,7 @@
     <string name="ob_summary_bank">Banco de horas: %1$s</string>
     <string name="ob_summary_vacation">Férias disponíveis: %1$s</string>
     <string name="ob_summary_on_call">Sobreaviso ativado</string>
+    <string name="shifts_none">Nenhum turno</string>
     <plurals name="ob_summary_shifts">
         <item quantity="one">%d turno pronto</item>
         <item quantity="many">%d turnos prontos</item>
@@ -551,7 +572,11 @@
     <string name="vacation_setup">Controle suas horas de férias: cada dia de férias e cada hora de ausência são descontados delas.</string>
     <string name="vacation_setup_action">Definir horas por ano</string>
     <string name="vacation_available">Disponíveis hoje</string>
-    <string name="vacation_days_approx">cerca de %1$s dias</string>
+    <plurals name="vacation_days_approx">
+        <item quantity="one">cerca de %1$s dia</item>
+        <item quantity="many">cerca de %1$s dias</item>
+        <item quantity="other">cerca de %1$s dias</item>
+    </plurals>
     <string name="vacation_used">Usadas</string>
     <string name="vacation_planned">Planejadas</string>
     <string name="vacation_after_planned">Restantes</string>
@@ -727,10 +752,18 @@
     <string name="intervention_done">Duração de %1$s → crédito de %2$s</string>
     <string name="intervention_done_toast">Acionamento encerrado · %1$s → crédito de %2$s</string>
     <string name="recovery_title">Compensação de acionamentos</string>
-    <string name="recovery_next_expiry">%1$s vencem em %2$s</string>
+    <plurals name="recovery_next_expiry">
+        <item quantity="one">%1$s vence em %2$s</item>
+        <item quantity="many">%1$s vencem em %2$s</item>
+        <item quantity="other">%1$s vencem em %2$s</item>
+    </plurals>
     <string name="recovery_nothing_expiring">Nenhum vencimento à vista</string>
     <string name="recovery_negative">Você usou mais horas do que acumulou</string>
-    <string name="recovery_alert_title">%1$s de compensação de acionamentos vencem em %2$s</string>
+    <plurals name="recovery_alert_title">
+        <item quantity="one">%1$s de compensação de acionamentos vence em %2$s</item>
+        <item quantity="many">%1$s de compensação de acionamentos vencem em %2$s</item>
+        <item quantity="other">%1$s de compensação de acionamentos vencem em %2$s</item>
+    </plurals>
     <plurals name="recovery_alert_days">
         <item quantity="one">Resta %d dia presencial para usá-las como compensação.</item>
         <item quantity="many">Restam %d dias presenciais para usá-las como compensação.</item>

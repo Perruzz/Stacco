@@ -79,6 +79,16 @@ class MonthCsvTest {
     }
 
     @Test
+    fun `a note that begins like a formula is still a note`() {
+        fun note(text: String) = lines(StaccoData(onboardingDone = true, days = mapOf("2026-11-17" to DayRecord(type = DayType.SMART, note = text)))).first { it.startsWith("2026-11-17") }.substringAfterLast(";")
+        assertEquals(" +30 min approvati", note("+30 min approvati"))
+        assertEquals(" -2h permesso", note("-2h permesso"))
+        assertEquals(" =1+1", note("=1+1"))
+        assertEquals("visita, 2h", note("visita, 2h"))
+        assertEquals("", note(""))
+    }
+
+    @Test
     fun `hours and clock formats`() {
         assertEquals("8:05", MonthCsv.hours(485))
         assertEquals("-1:00", MonthCsv.hours(-60, signed = true))

@@ -81,4 +81,24 @@ class WidgetFitTest {
         assertFalse(portuguese.longButton)
         assertTrue("Intervalo".length * 0.52f * portuguese.buttonSp * 1.5f + 32f <= 132f - 2 * portuguese.padding.value + 0.5f)
     }
+
+    @Test
+    fun `the lines around the value get smaller, then shorter, instead of being cut`() {
+        fun fit(width: Int, fontScale: Float) =
+            widgetFit(width.dp, 200.dp, fontScale, "+13m", null, label = "Giornata conclusa", bank = "Banca ore −12h 48m", shortBank = "Banca −12h 48m")
+        // At the usual size nothing changes.
+        assertEquals(12f, fit(180, 1f).labelSp)
+        assertEquals(12f, fit(180, 1f).bankSp)
+        assertTrue(fit(180, 1f).longBank)
+        for (width in listOf(120, 132, 160, 180)) for (scale in listOf(1f, 1.3f, 1.5f, 2f)) {
+            val fit = fit(width, scale)
+            val room = width - 2 * fit.padding.value + 0.5f
+            val bank = if (fit.longBank) "Banca ore −12h 48m" else "Banca −12h 48m"
+            assertTrue("$width at $scale: label", "Giornata conclusa".length * 0.56f * fit.labelSp * scale <= room)
+            assertTrue("$width at $scale: bank", bank.length * 0.56f * fit.bankSp * scale <= room)
+            // Still large enough to be read.
+            assertTrue(fit.labelSp * scale >= 8.5f && fit.bankSp * scale >= 8.5f)
+        }
+        assertFalse(fit(120, 1f).longBank)
+    }
 }

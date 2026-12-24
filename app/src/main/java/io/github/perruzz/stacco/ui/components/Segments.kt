@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -130,6 +134,34 @@ internal fun fitOneLine(style: TextStyle, min: TextUnit = 9.sp): TextAutoSize? =
     if (LocalDensity.current.fontScale > 1.05f) TextAutoSize.StepBased(minFontSize = min, maxFontSize = style.fontSize.takeOrElse { 14.sp }) else null
 
 /**
+ * For a text on more lines: with large fonts on a narrow screen it shrinks, down to [min], when a
+ * word would be broken in the middle ("arrotondamen/ti") or a line lost. None at the normal size.
+ */
+@Composable
+internal fun wholeWords(style: TextStyle, min: TextUnit = 9.sp): TextAutoSize? =
+    if (LocalDensity.current.fontScale > 1.05f) WholeWords(max = style.fontSize.takeOrElse { 14.sp }, min = min) else null
+
+private data class WholeWords(val max: TextUnit, val min: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var size = max.value
+        while (size > min.value) {
+            val layout = performLayout(constraints, text, size.sp)
+            if (!layout.breaksAWord() && !layout.multiParagraph.didExceedMaxLines && !layout.didOverflowHeight) return size.sp
+            size *= 0.95f
+        }
+        return min
+    }
+
+    private fun TextLayoutResult.breaksAWord(): Boolean {
+        val words = layoutInput.text.text
+        return (0 until lineCount - 1).any { line ->
+            val end = getLineEnd(line)
+            end in 1 until words.length && words[end - 1].isLetterOrDigit() && words[end].isLetterOrDigit()
+        }
+    }
+}
+
+/**
  * A segment or button label that is never cut with very large fonts: several words go on two
  * centred lines, a single word ("Quarter") stays whole and shrinks a little only if it must.
  */
@@ -143,6 +175,6 @@ fun SegmentLabel(text: String, style: TextStyle = LocalTextStyle.current, color:
         textAlign = TextAlign.Center,
         maxLines = if (singleWord) 1 else 2,
         softWrap = !singleWord,
-        autoSize = if (singleWord) TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize.takeOrElse { 14.sp }) else null,
+        autoSize = if (singleWord) TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = style.fontSize.takeOrElse { 14.sp }) else wholeWords(style, min = 7.sp),
     )
 }

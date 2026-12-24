@@ -109,7 +109,20 @@ fun WeekHoursDialog(work: WorkSettings, onDismiss: () -> Unit, onSave: (Map<Int,
     var picking by remember { mutableStateOf<DayOfWeek?>(null) }
     val total = hours.values.sum()
 
-    StaccoDialog(onDismiss) {
+    StaccoDialog(
+        onDismiss,
+        buttons = {
+            DialogButtons(
+                onDismiss = onDismiss,
+                onConfirm = { onSave(hours.filterValues { it != work.dailyMinutes }) },
+                confirmLabel = stringResource(R.string.action_save),
+                onExtra = { hours = days.associate { it.value to work.dailyMinutes } },
+                extraLabel = stringResource(R.string.action_restore),
+                extraDestructive = false,
+                extraEnabled = hours.values.any { it != work.dailyMinutes },
+            )
+        },
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBubble(Icons.Rounded.ViewWeek, tint = MaterialTheme.colorScheme.primary, container = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), size = 44.dp)
             Spacer(Modifier.width(14.dp))
@@ -155,16 +168,6 @@ fun WeekHoursDialog(work: WorkSettings, onDismiss: () -> Unit, onSave: (Map<Int,
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-        DialogButtons(
-            onDismiss = onDismiss,
-            onConfirm = { onSave(hours.filterValues { it != work.dailyMinutes }) },
-            confirmLabel = stringResource(R.string.action_save),
-            onExtra = { hours = days.associate { it.value to work.dailyMinutes } },
-            extraLabel = stringResource(R.string.action_restore),
-            extraDestructive = false,
-            extraEnabled = hours.values.any { it != work.dailyMinutes },
         )
     }
 
@@ -438,10 +441,10 @@ fun ScheduleHistoryDialog(data: StaccoData, onDismiss: () -> Unit, onClear: () -
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             periods.forEach { (until, schedule) ->
-                HistoryRow(stringResource(R.string.schedule_period_until, Fmt.dayMonthYear(until)), scheduleSummary(schedule), current = false)
+                HistoryRow(Fmt.smooth(stringResource(R.string.schedule_period_until, Fmt.dayMonthYear(until))), scheduleSummary(schedule), current = false)
             }
             periods.lastOrNull()?.let { (until, _) ->
-                HistoryRow(stringResource(R.string.schedule_period_current, Fmt.dayMonthYear(until.plusDays(1))), scheduleSummary(data.work.schedule), current = true)
+                HistoryRow(Fmt.smooth(stringResource(R.string.schedule_period_current, Fmt.dayMonthYear(until.plusDays(1)))), scheduleSummary(data.work.schedule), current = true)
             }
         }
         Spacer(Modifier.height(16.dp))

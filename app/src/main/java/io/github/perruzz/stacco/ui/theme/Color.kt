@@ -112,6 +112,8 @@ data class StaccoColors(
     val onCall: Color,
     val onCallContainer: Color,
     val lunch: Color,
+    /** The same sand, as dark as it takes to be read when a number is written in it. */
+    val lunchInk: Color,
     val gold: Color,
     /** The disc that walks along the day's ring: the sun by day, the moon by night. */
     val sun: Color,
@@ -145,6 +147,7 @@ val LightStaccoColors = StaccoColors(
     onCall = Color(0xFF0E7584),
     onCallContainer = Color(0xFFCDEEF2),
     lunch = Color(0xFFD0954A),
+    lunchInk = Color(0xFF966018),
     gold = Color(0xFFEDB53A),
     sun = Color(0xFFFFC443),
     moon = Color(0xFF8E9DD6),
@@ -174,6 +177,7 @@ val DarkStaccoColors = StaccoColors(
     onCall = Color(0xFF7FD4E2),
     onCallContainer = Color(0xFF13434B),
     lunch = Color(0xFFE7BE83),
+    lunchInk = Color(0xFFE7BE83),
     gold = Color(0xFFF5C957),
     sun = Color(0xFFFFD36B),
     moon = Color(0xFFE3E9FF),

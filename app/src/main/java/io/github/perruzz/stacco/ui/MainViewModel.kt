@@ -1,6 +1,7 @@
 package io.github.perruzz.stacco.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.perruzz.stacco.R
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -62,7 +64,17 @@ sealed interface UiEvent {
     data class InterventionStopped(val real: Int, val credited: Int, val date: LocalDate, val id: Long?) : UiEvent
 }
 
-private data class Core(val data: StaccoData, val ledger: BankLedger, val recovery: RecoveryLedger)
+/**
+ * The working day being lived, as its ring on the calendar shows it: during a night shift past
+ * midnight it is still yesterday. See [TodaySnapshot.dayShare] and [TodaySnapshot.extraMinutes].
+ */
+data class LiveDay(val date: LocalDate, val share: Float?, val extra: Int)
+
+/** The hour bank and the on-call recovery account (empty while on-call duty is off), worked out from [data]. */
+data class Accounts(val data: StaccoData, val ledger: BankLedger, val recovery: RecoveryLedger)
+
+/** Two stamps closer than this are a double tap on the first. */
+private const val STAMP_GAP_MS = 1_000L
 
 /** One activity-scoped ViewModel: the app is small and every screen shares the same state. */
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -88,17 +100,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val clockMinutes: StateFlow<Int> = clock.map { it.hour * 60 + it.minute }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalDateTime.now().let { it.hour * 60 + it.minute })
 
-    private val core: Flow<Core> = combine(repo.data, date) { d, day -> Core(d, Engine.ledger(d, day), Engine.recovery(d, day)) }
+    /**
+     * Worked out once for every screen, and kept up to date by [today], which some screen always
+     * shows: a tab that opens finds the balance ready, instead of a zero for its first frames.
+     */
+    val accounts: StateFlow<Accounts?> = combine(repo.data, date) { d, day -> Accounts(d, Engine.ledger(d, day), Engine.recovery(d, day)) }
         .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val ledger: StateFlow<BankLedger> = core.map { it.ledger }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BankLedger.EMPTY)
-
-    /** The on-call recovery account (empty while on-call duty is off). */
-    val recovery: StateFlow<RecoveryLedger> = core.map { it.recovery }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecoveryLedger.EMPTY)
-
-    val today: StateFlow<TodaySnapshot?> = combine(core, clock) { c, now -> Engine.today(c.data, c.ledger, now, c.recovery) }
+    val today: StateFlow<TodaySnapshot?> = combine(accounts.filterNotNull(), clock) { c, now -> Engine.today(c.data, c.ledger, now, c.recovery) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -112,6 +122,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The day under way for the calendar: once a minute at most, and only past the hours due. */
+    val liveDay: StateFlow<LiveDay?> = today.map { s -> s?.let { LiveDay(it.date, it.dayShare, it.extraMinutes) } }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<UiEvent> = _events
 
@@ -119,13 +134,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _events.tryEmit(UiEvent.Info(message))
     }
 
-    /** Stamps now, or at [minutes] of the working day (the time picked on the dial). */
-    fun stampAt(slot: StampSlot? = null, minutes: Int? = null) {
+    /** When the last stamp was asked for ([SystemClock.uptimeMillis]). */
+    private var lastStamp: Long? = null
+
+    /**
+     * Stamps now, or at [minutes] of the working day (the time picked on the dial). Returns false, and
+     * stamps nothing, right after another: the dial of the next stamp is still coming up, and the
+     * second tap of a double one would go on a break the moment one gets in.
+     */
+    fun stampAt(slot: StampSlot? = null, minutes: Int? = null): Boolean {
+        val now = SystemClock.uptimeMillis()
+        lastStamp?.let { if (now - it < STAMP_GAP_MS) return false }
+        lastStamp = now
         viewModelScope.launch {
             val stamp = repo.stampAt(LocalDateTime.now(), slot, minutes) ?: return@launch
             _events.emit(UiEvent.Stamped(stamp.slot, stamp.minutes, stamp.date, stamp.previous))
             if (stamp.slot == StampSlot.EXIT) emitCompletion(stamp.date)
         }
+        return true
     }
 
     fun stampNow(slot: StampSlot? = null) = stampAt(slot, null)
@@ -158,6 +184,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Undo of a stamp: only the stamps go back, an intervention started meanwhile stays. */
     fun undoStamp(date: LocalDate, previous: DayRecord) {
+        lastStamp = null
         viewModelScope.launch { repo.undoStamp(date, previous) }
     }
 

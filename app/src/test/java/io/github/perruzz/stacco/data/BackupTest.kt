@@ -26,4 +26,17 @@ class BackupTest {
         assertNull(Backup.decode("[1,2,3]"))
         assertNull(Backup.decode("not json at all"))
     }
+
+    @Test
+    fun `a backup saved over a longer file still reads`() {
+        // Braces and quotes in a note are not the end of it.
+        val data = StaccoData(onboardingDone = true, days = mapOf("2026-11-16" to DayRecord(entry = 480, exit = 1000, note = "} fine \"giro\" \\ {")))
+        val saved = Backup.encode(data)
+        assertEquals(data, Backup.decode(saved + saved.takeLast(200)))
+        assertEquals(data, Backup.decode("\uFEFF$saved\n}"))
+        // Cut short, there is nothing to trust in it.
+        assertNull(Backup.decode(saved.dropLast(20)))
+        // The end of something else does not make a backup of what is not one.
+        assertNull(Backup.decode("""{"schemaVersion":2}$saved"""))
+    }
 }

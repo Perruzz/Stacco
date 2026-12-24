@@ -130,6 +130,7 @@ import io.github.perruzz.stacco.Links
 import io.github.perruzz.stacco.notify.UpdateChecker
 import io.github.perruzz.stacco.notify.UpdateResult
 import io.github.perruzz.stacco.R
+import io.github.perruzz.stacco.domain.BankLedger
 import io.github.perruzz.stacco.domain.ExitTarget
 import io.github.perruzz.stacco.domain.ExpiryPeriod
 import io.github.perruzz.stacco.domain.SmartPeriod
@@ -173,6 +174,7 @@ import io.github.perruzz.stacco.ui.theme.SunTimes
 import io.github.perruzz.stacco.ui.theme.skyAt
 import java.time.DayOfWeek
 import java.time.LocalDate
+import io.github.perruzz.stacco.data.replaceFile
 
 private enum class DurationField { DAILY, MINIMUM, MIN_BREAK, BALANCE }
 
@@ -180,7 +182,8 @@ private enum class DurationField { DAILY, MINIMUM, MIN_BREAK, BALANCE }
 @Composable
 fun SettingsScreen(viewModel: MainViewModel) {
     val dataState by viewModel.data.collectAsStateWithLifecycle()
-    val ledger by viewModel.ledger.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val ledger = accounts?.ledger ?: BankLedger.EMPTY
     val data = dataState ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -219,9 +222,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         if (uri != null) {
             scope.launch {
                 val json = viewModel.exportJson()
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } }.isSuccess
-                }
+                val ok = withContext(Dispatchers.IO) { context.contentResolver.replaceFile(uri, json) }
                 viewModel.notify(if (ok) R.string.backup_export_ok else R.string.backup_error)
             }
         }
@@ -245,7 +246,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
 
     Box(Modifier.fillMaxSize()) {
         SettingsPages(page, onBack = { page = SettingsPage.INDEX }) { shown ->
-            Column(
+            PageColumn(
                 Modifier
                     .fillMaxSize()
                     // TalkBack says where it is as the page comes in.
@@ -253,14 +254,13 @@ fun SettingsScreen(viewModel: MainViewModel) {
                     .verticalScroll(if (shown == SettingsPage.INDEX) indexScroll else rememberScrollState())
                     .readableWidth()
                     .padding(start = 20.dp, end = 20.dp, top = top + 10.dp, bottom = bottom + 124.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 PageTitle(shown, onBack = { page = SettingsPage.INDEX })
                 when (shown) {
                     SettingsPage.INDEX -> {
                         ProfileCard(data, work, onEdit = { editingName = true })
                         IndexCard(stringResource(R.string.settings_group_work)) {
-                            IndexRow(SettingsPage.WORK, Icons.Rounded.Schedule, MaterialTheme.colorScheme.primary, if (work.mode == WorkMode.SHIFTS) pluralStringResource(R.plurals.ob_summary_shifts, work.shifts.size, work.shifts.size) else scheduleSummary(work.schedule)) { page = it }
+                            IndexRow(SettingsPage.WORK, Icons.Rounded.Schedule, MaterialTheme.colorScheme.primary, if (work.mode != WorkMode.SHIFTS) scheduleSummary(work.schedule) else if (work.shifts.isEmpty()) stringResource(R.string.shifts_none) else pluralStringResource(R.plurals.ob_summary_shifts, work.shifts.size, work.shifts.size)) { page = it }
                             IndexRow(
                                 SettingsPage.RULES,
                                 Icons.Rounded.Coffee,
@@ -382,7 +382,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
                                     icon = Icons.Rounded.History,
                                     title = stringResource(R.string.schedule_history),
                                     subtitle = ScheduleHistory.currentSince(data.scheduleHistory)
-                                        ?.let { stringResource(R.string.schedule_history_since, Fmt.dayMonthYear(it)) },
+                                        ?.let { Fmt.smooth(stringResource(R.string.schedule_history_since, Fmt.dayMonthYear(it))) },
                                     onClick = { showingHistory = true },
                                 )
                             }
@@ -1232,7 +1232,7 @@ private fun WorkModeCard(mode: WorkMode, onChange: (WorkMode) -> Unit) {
             )
         }
         Spacer(Modifier.height(10.dp))
-        AnimatedContent(targetState = mode, label = "mode-desc") { m ->
+        AnimatedContent(targetState = mode, transitionSpec = { fadeIn(tween(260, delayMillis = 90)) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) }, label = "mode-desc") { m ->
             Text(
                 stringResource(if (m == WorkMode.SHIFTS) R.string.mode_shifts_desc else R.string.mode_fixed_desc),
                 style = MaterialTheme.typography.bodySmall,

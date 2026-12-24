@@ -18,6 +18,7 @@ import io.github.perruzz.stacco.domain.RecoveryAlert
 import io.github.perruzz.stacco.domain.TodaySnapshot
 import io.github.perruzz.stacco.stacco
 import io.github.perruzz.stacco.ui.util.Fmt
+import io.github.perruzz.stacco.ui.util.advice
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -25,6 +26,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
+import io.github.perruzz.stacco.ui.util.quantityOf
 
 /**
  * Runs once a day (morning): warns about a negative balance before the month closes and about
@@ -113,11 +115,7 @@ object BankAlertNotifier {
                 is BankAlert.Negative -> {
                     val key = YearMonth.from(today).toString()
                     if (!due(state.negativeLastDate, state.negativePeriod, key, today, alert.officeDaysLeft, s.scheduled)) continue
-                    val text = if (alert.officeDaysLeft > 0) {
-                        context.resources.getQuantityString(R.plurals.alert_negative_plan, alert.officeDaysLeft, Fmt.duration(alert.perDay), alert.officeDaysLeft)
-                    } else {
-                        context.getString(R.string.alert_negative_last)
-                    }
+                    val text = alert.advice(context.resources)
                     val builder = Notifications.base(context, Notifications.CHANNEL_BANK)
                         .setContentTitle(context.getString(R.string.notif_negative_title, Fmt.duration(-alert.balance), Fmt.dayMonth(alert.monthEnd, locale)))
                         .setContentText(text)
@@ -130,13 +128,9 @@ object BankAlertNotifier {
                 is BankAlert.Expiry -> {
                     val key = Periods.expiryKey(today, s.data.bank.positiveExpiry)
                     if (!due(state.expiryLastDate, state.expiryPeriod, key, today, alert.officeDaysLeft, s.scheduled)) continue
-                    val text = when {
-                        alert.maxPerDay <= 0 -> context.getString(R.string.alert_expiry_no_flex)
-                        alert.atRisk -> context.resources.getQuantityString(R.plurals.alert_expiry_risk, alert.officeDaysLeft, alert.officeDaysLeft, Fmt.duration(alert.maxPerDay))
-                        else -> context.resources.getQuantityString(R.plurals.alert_expiry_plan, alert.daysNeeded, alert.daysNeeded, Fmt.duration(alert.maxPerDay), alert.officeDaysLeft)
-                    }
+                    val text = alert.advice(context.resources)
                     val builder = Notifications.base(context, Notifications.CHANNEL_BANK)
-                        .setContentTitle(context.getString(R.string.notif_expiry_title, Fmt.duration(alert.balance), Fmt.dayMonth(alert.expiry, locale)))
+                        .setContentTitle(context.resources.getQuantityString(R.plurals.notif_expiry_title, quantityOf(alert.balance), Fmt.duration(alert.balance), Fmt.dayMonth(alert.expiry, locale)))
                         .setContentText(text)
                         .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                         .setAutoCancel(true)
@@ -153,7 +147,7 @@ object BankAlertNotifier {
             if (due(state.recoveryLastDate, state.recoveryPeriod, key, today, recovery.officeDaysLeft, s.scheduled)) {
                 val text = recoveryAlertText(context, recovery)
                 val builder = Notifications.base(context, Notifications.CHANNEL_BANK)
-                    .setContentTitle(context.getString(R.string.recovery_alert_title, Fmt.duration(recovery.minutes), Fmt.dayMonth(recovery.expiry, locale)))
+                    .setContentTitle(context.resources.getQuantityString(R.plurals.recovery_alert_title, quantityOf(recovery.minutes), Fmt.duration(recovery.minutes), Fmt.dayMonth(recovery.expiry, locale)))
                     .setContentText(text)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                     .setAutoCancel(true)

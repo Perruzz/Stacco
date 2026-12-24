@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,7 @@ import io.github.perruzz.stacco.domain.RecoveryCalculator
 import io.github.perruzz.stacco.ui.oncall.OnCallDaySection
 import io.github.perruzz.stacco.ui.oncall.RecoveryDialog
 import io.github.perruzz.stacco.ui.oncall.RecoveryRow
+import io.github.perruzz.stacco.ui.oncall.SheetRow
 import io.github.perruzz.stacco.data.day
 import io.github.perruzz.stacco.domain.DayCalculator
 import io.github.perruzz.stacco.domain.DayIssue
@@ -68,7 +70,10 @@ import io.github.perruzz.stacco.ui.components.SectionLabel
 import io.github.perruzz.stacco.ui.components.SheetColumn
 import io.github.perruzz.stacco.ui.components.SheetInsets
 import io.github.perruzz.stacco.ui.components.TimePickerDialog
-import io.github.perruzz.stacco.ui.components.bouncyClickable
+import io.github.perruzz.stacco.ui.components.goldenTurns
+import io.github.perruzz.stacco.ui.components.keepInSightWith
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import io.github.perruzz.stacco.ui.theme.deltaColor
 import io.github.perruzz.stacco.ui.today.DayTypeSelector
@@ -87,6 +92,7 @@ import io.github.perruzz.stacco.ui.theme.tint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import io.github.perruzz.stacco.ui.components.lastWhile
 
 @Composable
 fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDismiss: () -> Unit) {
@@ -116,13 +122,17 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
     var editingRecovery by remember { mutableStateOf(false) }
     val onCallOn = data.onCall.enabled
     var confirmClear by remember { mutableStateOf(false) }
+    // The note is saved a moment after the last letter, or at once if the sheet closes before that.
     var note by remember(date) { mutableStateOf(record.note) }
-    LaunchedEffect(note) {
-        if (note != record.note) {
+    var unsaved by remember(date) { mutableStateOf(false) }
+    LaunchedEffect(note, unsaved) {
+        if (unsaved) {
             delay(450)
             viewModel.setNote(date, note)
+            unsaved = false
         }
     }
+    DisposableEffect(date) { onDispose { if (unsaved) viewModel.setNote(date, note) } }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -142,16 +152,17 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
                     else -> 0f
                 }
                 val tone = if (shift != null && type == DayType.OFFICE) shiftColor(shift.color) else type.tint()
-                // The same ring as its cell on the calendar.
+                // The same ring as its cell on the calendar, with what went past the hours due outside it.
                 DayRing(
                     progress = share,
+                    lap = goldenTurns(calendar.delta(date) ?: 0),
                     colors = listOf(tone, tone.lighter(0.18f)),
                     trackColor = if (type == DayType.OFFICE || type == null) StaccoTheme.colors.groove else type.container(),
                     thickness = 5.dp,
-                    inset = 4.dp,
+                    inset = 7.dp,
                     flowing = false,
                     head = RingHead.NONE,
-                    modifier = Modifier.size(66.dp),
+                    modifier = Modifier.size(70.dp),
                 ) { Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.headlineMedium) }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
@@ -191,10 +202,11 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
                         vacationBadge = vacationLeft?.let { vacationHours(it) },
                         onSelect = { viewModel.setDayType(date, it) },
                     )
-                    AnimatedVisibility(record.type == DayType.SMART && smartUsed > data.smart.allowance) {
+                    val over = record.type == DayType.SMART && smartUsed > data.smart.allowance
+                    AnimatedVisibility(over) {
                         Hint(
                             icon = Icons.Rounded.Warning,
-                            text = stringResource(R.string.day_smart_over, smartUsed, data.smart.allowance),
+                            text = stringResource(R.string.day_smart_over, lastWhile(over, smartUsed), data.smart.allowance),
                             color = StaccoTheme.colors.negative,
                         )
                     }
@@ -228,31 +240,18 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
                             // Three in a row; with large fonts on a narrow phone one goes below ("8h 10r" otherwise).
                             AdaptiveRow {
                                 SheetStat(stringResource(R.string.day_worked), Fmt.duration(result.worked), MaterialTheme.colorScheme.primary)
-                                SheetStat(stringResource(R.string.day_break), Fmt.duration(breakInfo.deducted), StaccoTheme.colors.lunch)
+                                SheetStat(stringResource(R.string.day_break), Fmt.duration(breakInfo.deducted), StaccoTheme.colors.lunch, ink = StaccoTheme.colors.lunchInk)
                                 SheetStat(stringResource(R.string.day_bank), Fmt.duration(result.delta, signed = true), deltaColor(result.delta))
                             }
                         }
                         if (calendar.isScheduled(date)) {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .bouncyClickable { editingLeave = true }
-                                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Rounded.EventBusy, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.day_leave), style = MaterialTheme.typography.titleSmall)
-                                    Text(stringResource(R.string.day_leave_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Text(
-                                    if (permit > 0) Fmt.duration(permit) else "—",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                            }
+                            SheetRow(
+                                icon = Icons.Rounded.EventBusy,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                title = stringResource(R.string.day_leave),
+                                subtitle = stringResource(R.string.day_leave_sub),
+                                onClick = { editingLeave = true },
+                            ) { Text(if (permit > 0) Fmt.duration(permit) else "—", style = MaterialTheme.typography.titleMedium) }
                             if (onCallOn) RecoveryRow(OnCall.recoveryHeld(calendar, date), onClick = { editingRecovery = true })
                         }
                     }
@@ -282,10 +281,14 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
 
             OutlinedTextField(
                 value = note,
-                onValueChange = { note = it.take(280) },
+                onValueChange = {
+                    note = it.take(280)
+                    unsaved = true
+                },
                 label = { Text(stringResource(R.string.day_note)) },
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().keepInSightWith(below = 14.dp),
                 minLines = 2,
             )
 
@@ -371,6 +374,8 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
             onDismiss = { confirmClear = false },
             onConfirm = {
                 viewModel.clearDay(date)
+                note = ""
+                unsaved = false
                 confirmClear = false
                 scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
             },
@@ -379,7 +384,7 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
 }
 
 @Composable
-private fun SheetStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+private fun SheetStat(label: String, value: String, color: Color, modifier: Modifier = Modifier, ink: Color = color) {
     Column(
         modifier
             .clip(RoundedCornerShape(18.dp))
@@ -387,7 +392,7 @@ private fun SheetStat(label: String, value: String, color: Color, modifier: Modi
             .padding(vertical = 12.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RollingText(value, style = MaterialTheme.typography.titleLarge, color = color)
+        RollingText(value, style = MaterialTheme.typography.titleLarge, color = ink)
         Spacer(Modifier.height(2.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * The "working day" we are living right now. Usually it is today, but during a night shift
@@ -69,6 +70,20 @@ data class TodaySnapshot(
         if (projection.phase == DayPhase.DONE) return 1f
         val exit = targetExit?.takeIf { it > entry } ?: return null
         return ((nowMinutes - entry) * 100 / (exit - entry)).coerceIn(0, 100) / 100f
+    }
+
+    /** On-call recovery hours count on the day: time past its exit adds nothing to the bank. */
+    val recovering: Boolean get() = OnCall.recoveryHeld(WorkCalendar.from(data), date) > 0
+
+    /**
+     * What leaving now would put into the hour bank: the result of the day once it is over, until
+     * then the minutes past the hours due. Never negative.
+     */
+    val extraMinutes: Int get() {
+        projection.result?.let { return it.delta.coerceAtLeast(0) }
+        val entry = record.entry ?: return 0
+        if (type != DayType.OFFICE || projection.phase == DayPhase.DONE || !projection.isValid || recovering) return 0
+        return (nowMinutes - entry - projection.breakInfo.deducted - clockShift(date, entry, nowMinutes) - projection.required).coerceAtLeast(0)
     }
 
     /** A recent day whose exit was never stamped (it stays out of the hour bank until fixed). */
@@ -333,6 +348,28 @@ object Engine {
 
     fun snapshot(data: StaccoData, now: LocalDateTime = LocalDateTime.now()): TodaySnapshot =
         today(data, ledger(data, now.toLocalDate()), now, recovery(data, now.toLocalDate()))
+
+    /**
+     * [record] with [slot] corrected by hand to a clock time ([minutes] of the day, null to take it
+     * away). The other stamps keep their clock times, and with a new entry they may change day:
+     * - out at 17:00 with an entry at 18:00 is the next day's 17:00; once the entry is put right at
+     *   08:00 it is the same day's again, not a day of thirty-three hours;
+     * - on a [shift] past midnight an entry in the small hours is the next day's too, as the button
+     *   records it, and an exit entered before the entry goes after it.
+     */
+    fun withStamp(record: DayRecord, slot: StampSlot, minutes: Int?, shift: ShiftTemplate? = null): DayRecord {
+        if (minutes == null) return record.with(slot, null)
+        if (slot != StampSlot.ENTRY) return record.with(slot, normalizeStamp(record, slot, minutes))
+        val overnight = shift?.crossesMidnight == true
+        val entry = if (overnight && abs(minutes + 1440 - shift.start) < abs(minutes - shift.start)) minutes + 1440 else minutes
+        fun settled(stamp: Int?): Int? = when {
+            stamp == null -> null
+            stamp >= 1440 && stamp - 1440 >= entry -> stamp - 1440
+            overnight && stamp < entry -> stamp + 1440
+            else -> stamp
+        }
+        return record.copy(entry = entry, breakOut = settled(record.breakOut), breakIn = settled(record.breakIn), exit = settled(record.exit))
+    }
 
     /**
      * Normalizes a stamp typed or picked as a clock time: a stamp earlier than the entry

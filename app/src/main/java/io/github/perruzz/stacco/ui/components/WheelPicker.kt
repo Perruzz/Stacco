@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +50,8 @@ fun WheelPicker(
     modifier: Modifier = Modifier,
     loop: Boolean = true,
     itemHeight: Dp = 54.dp,
-    visibleItems: Int = 5,
+    /** Fewer where there is little height (a phone in landscape): the rest of the dialog needs room too. */
+    visibleItems: Int = if (shortWindow()) 3 else 5,
     width: Dp = 88.dp,
     textStyle: TextStyle = MaterialTheme.typography.displaySmall,
     label: (Int) -> String = { String.format(Locale.ROOT, "%02d", it) },
@@ -164,6 +166,8 @@ fun WheelPicker(
                         style = textStyle,
                         color = if (index == centerIndex) selectedColor else idleColor,
                         textAlign = TextAlign.Center,
+                        // With the largest fonts a line is a hair taller than its slot: drawn whole all the same.
+                        modifier = Modifier.wrapContentHeight(unbounded = true),
                     )
                 }
             }

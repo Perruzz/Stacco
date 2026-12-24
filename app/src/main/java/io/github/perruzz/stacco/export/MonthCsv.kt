@@ -70,6 +70,14 @@ object MonthCsv {
         return if (minutes >= 1440) "$text (+1)" else text
     }
 
+    /**
+     * A note as a spreadsheet takes it: "+30 min approved" or "-2h permit" would be read as a formula
+     * and shown as an error, so a note that begins like one gets a space in front.
+     */
+    internal fun words(note: String): String = if (note.firstOrNull() in FORMULA_STARTS) " $note" else note
+
+    private val FORMULA_STARTS = setOf('=', '+', '-', '@')
+
     private fun cell(value: String): String =
         if (value.any { it == ';' || it == '"' || it == '\n' || it == '\r' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
 
@@ -137,7 +145,7 @@ object MonthCsv {
                     result?.worked?.let { hours(it) }.orEmpty(),
                     if (planned > 0) hours(planned) else "",
                     result?.delta?.let { hours(it, signed = true) }.orEmpty(),
-                    record?.note.orEmpty(),
+                    words(record?.note.orEmpty()),
                 ),
                 clock(counted?.entry),
                 clock(counted?.exit),

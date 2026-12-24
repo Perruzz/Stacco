@@ -58,7 +58,7 @@ What the ring says:
 | Green | Time worked |
 | Sand | The break |
 | Sun (moon at night) | You, now. When it is back at the top, you can leave |
-| Golden second lap | Extra minutes, past your time |
+| Golden second lap | Extra minutes, past your time: a full lap is an hour, and from the second hour it gets wider |
 
 Under the dial, choose which exit you want to see: **Standard**, or **With hour bank**, that is how early you can go using the hours you have put aside.
 
@@ -85,7 +85,7 @@ Under the dial, choose which exit you want to see: **Standard**, or **With hour 
   <img src="screenshots/en/select.webp" width="30%" alt="Four days selected, about to become vacation">
 </p>
 
-**Read the month.** A ring is a day at the office: full when you worked the hours due, with the minutes gained or lost under it. A coloured ribbon is another kind of day: remote work, business trip, vacation, sick leave, holiday.
+**Read the month.** A ring is a day at the office: full when you worked the hours due, with the minutes gained or lost under it. The golden arc around it is the extra time: a full lap is an hour, and from the second hour it gets wider. A coloured ribbon is another kind of day: remote work, business trip, vacation, sick leave, holiday.
 
 **One day.** Tap it to correct its stamps, add leave or a note, change the kind of day.
 

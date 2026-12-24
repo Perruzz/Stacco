@@ -49,9 +49,12 @@ fun ProvideAmbientClock(content: @Composable () -> Unit) {
     val running = clock.users > 0
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
-        var last = withInfiniteAnimationFrameMillis { it }
+        // The time of the wall, not of the frames: these are too far apart for the clock of the
+        // animations, which counts a long wait as a late frame (see SteadyClock).
+        fun millis() = System.nanoTime() / 1_000_000
+        var last = withInfiniteAnimationFrameMillis { millis() }
         while (true) {
-            val now = withInfiniteAnimationFrameMillis { it }
+            val now = withInfiniteAnimationFrameMillis { millis() }
             // The system's animation speed: 0 when animations are turned off.
             val speed = coroutineContext[MotionDurationScale]?.scaleFactor?.let { if (it > 0f) 1f / it else 0f } ?: 1f
             clock.time.floatValue += ((now - last) * speed / 1000f).coerceAtMost(0.25f)

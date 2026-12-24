@@ -24,6 +24,7 @@ import io.github.perruzz.stacco.domain.ThemeMode
 import io.github.perruzz.stacco.ui.Landing
 import io.github.perruzz.stacco.ui.MainViewModel
 import io.github.perruzz.stacco.ui.StaccoRoot
+import io.github.perruzz.stacco.ui.steadyRecomposer
 
 class MainActivity : ComponentActivity() {
 
@@ -39,7 +40,7 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh start: a recreated activity (e.g. rotation) gets the same intent again.
         if (savedInstanceState == null) handleShortcut(intent)
 
-        setContent {
+        setContent(parent = steadyRecomposer(window.decorView, lifecycle)) {
             val data by viewModel.data.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val dark = when (data?.appearance?.theme ?: ThemeMode.SYSTEM) {

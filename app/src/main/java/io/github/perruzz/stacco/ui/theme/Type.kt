@@ -39,6 +39,9 @@ val Manrope = FontFamily(
 /** Tabular figures so that ticking clocks don't wobble. */
 const val TABULAR = "tnum"
 
+/** Every sign on its own: Manrope joins two hyphens in a dash, and a time not there yet ("--:--") reads "–:–". */
+const val UNJOINED = "\"liga\" 0, \"calt\" 0"
+
 private fun display(size: Int, line: Int, weight: Int, tracking: Double = 0.0) = TextStyle(
     fontFamily = Outfit,
     fontWeight = FontWeight(weight),

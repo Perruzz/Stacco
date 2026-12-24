@@ -21,6 +21,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
+/** How many letters of its label a tile shows on a phone before it cuts it. */
+private const val TILE_LETTERS = 14
+
+/** What the tile says it does: the whole [action], or the stamp's [short] name where that would be cut. */
+internal fun tileLabel(action: String, short: String): String =
+    if (action.length <= TILE_LETTERS || short.length >= action.length) action else short
+
 /** Quick Settings tile: stamp the next badge time without opening the app. */
 class StampTileService : TileService() {
 
@@ -73,17 +80,18 @@ class StampTileService : TileService() {
                 next == null -> {
                     tile.state = Tile.STATE_INACTIVE
                     tile.label = res.getString(R.string.tile_label)
-                    tile.setSubtitleCompat(res.getString(R.string.hero_done))
+                    tile.setSubtitleCompat(res.getString(R.string.tile_done))
                 }
                 else -> {
                     val running = s.projection.phase in setOf(DayPhase.MORNING, DayPhase.ON_BREAK, DayPhase.AFTERNOON)
                     tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-                    tile.label = res.getString(next.action)
+                    tile.label = tileLabel(res.getString(next.action), res.getString(next.label))
+                    // A tile has room for a dozen letters: the time first, or it is the part that goes.
                     tile.setSubtitleCompat(
                         when {
-                            running -> res.getString(R.string.live_exit_at, Fmt.timeDay(s.targetExit))
-                            s.shift != null -> "${s.shift.name} ${Fmt.time(s.shift.start)}"
-                            else -> res.getString(R.string.hero_ready)
+                            running -> res.getString(R.string.tile_exit, Fmt.timeDay(s.targetExit))
+                            s.shift != null -> "${Fmt.time(s.shift.start)} ${s.shift.name}"
+                            else -> res.getString(R.string.tile_ready)
                         },
                     )
                 }

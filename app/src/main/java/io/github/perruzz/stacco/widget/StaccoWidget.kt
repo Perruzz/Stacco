@@ -74,7 +74,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
-private val WidgetColors = ColorProviders(light = LightColors, dark = DarkColors)
+internal val WidgetColors = ColorProviders(light = LightColors, dark = DarkColors)
 
 /** Home screen widget: today's exit time, the hour bank and a one-tap stamp button. */
 class StaccoWidget : GlanceAppWidget() {
@@ -171,14 +171,22 @@ private fun widgetTexts(s: TodaySnapshot?, ready: Boolean, context: Context): Pa
 }
 
 @Composable
-private fun WidgetBody(s: TodaySnapshot?, ready: Boolean, context: Context) {
+internal fun WidgetBody(s: TodaySnapshot?, ready: Boolean, context: Context) {
     val colors = GlanceTheme.colors
     val size = LocalSize.current
     val (label, big) = widgetTexts(s, ready, context)
     val next = s?.quickStampSlot
     val action = next?.let { context.getString(it.action) }
     val short = next?.let { context.getString(it.label) }
-    val fit = widgetFit(size.width, size.height, context.resources.configuration.fontScale, big, button = action, shortButton = short)
+    val balance = s?.let { Fmt.duration(it.ledger.balance, signed = true) }
+    val bank = balance?.let { context.getString(R.string.widget_bank, it) }.orEmpty()
+    val shortBank = balance?.let { context.getString(R.string.widget_bank_short, it) }.orEmpty()
+    // "Open Stacco to get started" has nothing under it: two lines, if it takes them.
+    val labelLines = if (s == null) 2 else 1
+    val fit = widgetFit(
+        size.width, size.height, context.resources.configuration.fontScale, big,
+        button = action, shortButton = short, label = label, labelLines = labelLines, bank = bank, shortBank = shortBank,
+    )
     val shape = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         // The colour resource of the preview in the widget picker (res/layout/widget_preview.xml):
         // the same theme colour given as day and night values came out lighter on the Pixel launcher.
@@ -215,13 +223,13 @@ private fun WidgetBody(s: TodaySnapshot?, ready: Boolean, context: Context) {
         }
         Spacer(GlanceModifier.defaultWeight())
         if (fit.label && label.isNotEmpty()) {
-            Text(label, style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            Text(label, style = TextStyle(color = colors.onSurfaceVariant, fontSize = fit.labelSp.sp, fontWeight = FontWeight.Medium), maxLines = labelLines)
         }
         Text(big, style = TextStyle(color = colors.onSurface, fontSize = fit.bigSp.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         if (fit.bank && s != null) {
             Text(
-                context.getString(R.string.widget_bank, Fmt.duration(s.ledger.balance, signed = true)),
-                style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                if (fit.longBank) bank else shortBank,
+                style = TextStyle(color = colors.onSurfaceVariant, fontSize = fit.bankSp.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
         }

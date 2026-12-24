@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -41,6 +42,7 @@ import io.github.perruzz.stacco.domain.Profile
 import io.github.perruzz.stacco.domain.StaccoData
 import io.github.perruzz.stacco.domain.StampSlot
 import io.github.perruzz.stacco.domain.TodaySnapshot
+import io.github.perruzz.stacco.ui.components.DialogButtons
 import io.github.perruzz.stacco.ui.components.DialogFor
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.StaccoDialog
@@ -83,7 +85,7 @@ class HeroTest {
 
     private val worked = DayRecord(entry = hm(8, 37), breakOut = hm(12, 31), breakIn = hm(13, 1))
 
-    private fun show(snapshot: () -> TodaySnapshot, language: String = "it", width: Dp = 411.dp, fontScale: Float = 1f, onStamp: (StampSlot, Int) -> Unit = { _, _ -> }, onTarget: (ExitTarget) -> Unit = {}) {
+    private fun show(snapshot: () -> TodaySnapshot, language: String = "it", width: Dp = 411.dp, fontScale: Float = 1f, onStamp: (StampSlot, Int) -> Boolean = { _, _ -> true }, onTarget: (ExitTarget) -> Unit = {}) {
         val wanted = Locale.forLanguageTag(language)
         Locale.setDefault(wanted)
         val config = Configuration(rule.activity.resources.configuration).apply { setLocale(wanted) }
@@ -104,7 +106,7 @@ class HeroTest {
     @Test
     fun turningTheDialSaysWhatAStampAtThatTimeWouldMean() {
         var stamp: Pair<StampSlot, Int>? = null
-        show({ at(16, 50, worked) }, onStamp = { slot, minutes -> stamp = slot to minutes })
+        show({ at(16, 50, worked) }, onStamp = { slot, minutes -> stamp = slot to minutes; true })
         rule.onNodeWithText(res.getString(R.string.hero_left)).assertIsDisplayed()
         rule.mainClock.autoAdvance = false
         dial().performSemanticsAction(SemanticsActions.SetProgress) { it(-10f) }
@@ -141,6 +143,45 @@ class HeroTest {
         rule.onNodeWithText("8h 23m").assertExists()
         rule.onNodeWithText(res.getString(R.string.hero_delta, "+23m")).assertExists()
         rule.onNodeWithText(res.getString(R.string.greeting_with_name, res.getString(R.string.farewell_evening), "Giulia")).assertExists()
+    }
+
+    @Test
+    fun anExitTakenBackLeavesSayingWhatItSaid() {
+        val closed = at(17, 30, worked.copy(exit = hm(17, 30)))
+        var s by mutableStateOf(closed)
+        show({ s })
+        rule.mainClock.autoAdvance = false
+        s = at(17, 30, worked)
+        // While the result of the day fades away: with no exit it would ask to check the times.
+        repeat(20) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.onNodeWithText(res.getString(R.string.calc_issue_order_short)).assertDoesNotExist()
+            if (it < 8) rule.onNodeWithText(res.getString(R.string.hero_delta, "+23m")).assertExists()
+        }
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.onNodeWithText(res.getString(R.string.hero_delta, "+23m")).assertDoesNotExist()
+        dial().assertExists()
+    }
+
+    @Test
+    fun anEntryTakenBackLeavesTheExitsWithTheirTimes() {
+        val balance = mapOf("2026-12-14" to DayRecord(entry = hm(8, 0), breakOut = hm(12, 0), breakIn = hm(12, 30), exit = hm(18, 0)))
+        fun day(record: DayRecord?) = Engine.snapshot(
+            StaccoData(onboardingDone = true, days = if (record == null) balance else balance + (day.toString() to record)),
+            LocalDateTime.of(day, LocalTime.of(8, 37)),
+        )
+        var s by mutableStateOf(day(DayRecord(entry = hm(8, 37))))
+        show({ s })
+        val standard = res.getString(R.string.target_standard)
+        rule.onNodeWithText("$standard · 17:07").assertExists()
+        rule.mainClock.autoAdvance = false
+        s = day(null)
+        repeat(8) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.onNodeWithText("$standard · 17:07").assertExists()
+        }
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.onNode(hasText(standard, substring = true)).assertDoesNotExist()
     }
 
     private fun everyStageFits(language: String) {
@@ -201,6 +242,19 @@ class HeroTest {
         rule.mainClock.autoAdvance = true
         open = "second"
         rule.onNodeWithText("second").assertIsDisplayed()
+    }
+
+    @Test
+    fun theButtonsOfATallDialogStayInSight() {
+        rule.setContent {
+            StaccoTheme(darkTheme = false) {
+                StaccoDialog(onDismiss = {}, buttons = { DialogButtons(onDismiss = {}, onConfirm = {}) }) { repeat(60) { Text("Riga $it") } }
+            }
+        }
+        rule.onNodeWithText("Riga 0").assertIsDisplayed()
+        rule.onNodeWithText("Riga 59").assertIsNotDisplayed()
+        rule.onNodeWithText(rule.activity.getString(R.string.action_cancel)).assertIsDisplayed()
+        rule.onNodeWithText(rule.activity.getString(R.string.action_confirm)).assertIsDisplayed()
     }
 
     @Test

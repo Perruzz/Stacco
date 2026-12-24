@@ -5,11 +5,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -43,6 +45,7 @@ import io.github.perruzz.stacco.ui.bank.DaysToFixCard
 import io.github.perruzz.stacco.ui.calendar.cellDescription
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.StampDial
+import io.github.perruzz.stacco.ui.oncall.SheetRow
 import io.github.perruzz.stacco.ui.settings.HoldToConfirmButton
 import io.github.perruzz.stacco.ui.settings.StepperRow
 import io.github.perruzz.stacco.ui.settings.SwitchRow
@@ -102,6 +105,21 @@ class AccessibilityTest {
     }
 
     @Test
+    fun aSwitchOfTheDaySheetSaysWhatItSwitches() {
+        var on by mutableStateOf(false)
+        show {
+            SheetRow(Icons.Rounded.Celebration, Color.Red, "Reperibile", "Interventi fino a domattina", checked = on, onClick = { on = !on }) { Switch(on, onCheckedChange = null) }
+        }
+        rule.onAllNodes(isToggleable()).assertCountEquals(1)
+        rule.onNode(isToggleable() and hasText("Reperibile"))
+            .assert(hasRole(Role.Switch))
+            .assertIsOff()
+            .performClick()
+            .assertIsOn()
+        assertTrue(on)
+    }
+
+    @Test
     fun weekdaysSayTheirFullNameAndWhetherTheyAreWorkingDays() {
         var selected by mutableStateOf(setOf(1, 2, 3, 4, 5))
         show {
@@ -141,7 +159,7 @@ class AccessibilityTest {
     fun theDialIsASliderTalkBackCanTurn() {
         var stamped: Int? = null
         show {
-            StampDial(actionLabel = "Timbra uscita", icon = Icons.AutoMirrored.Rounded.Logout, nowSeconds = 600 * 60, onStamp = { stamped = it }, nowLabel = "adesso")
+            StampDial(actionLabel = "Timbra uscita", icon = Icons.AutoMirrored.Rounded.Logout, nowSeconds = 600 * 60, onStamp = { stamped = it; true }, nowLabel = "adesso")
         }
         rule.mainClock.autoAdvance = false
         val dial = rule.onNode(hasContentDescription(res.getString(R.string.a11y_dial)))
@@ -157,7 +175,7 @@ class AccessibilityTest {
 
     @Test
     fun theDialButtonsHaveAFullTouchTarget() {
-        show { StampDial(actionLabel = "Timbra", icon = Icons.AutoMirrored.Rounded.Logout, nowSeconds = 0, onStamp = {}) }
+        show { StampDial(actionLabel = "Timbra", icon = Icons.AutoMirrored.Rounded.Logout, nowSeconds = 0, onStamp = { true }) }
         rule.onNodeWithContentDescription(Fmt.offset(1)).assertTouchTargetAtLeast48()
         rule.onNodeWithContentDescription(Fmt.offset(-1)).assertTouchTargetAtLeast48()
     }
