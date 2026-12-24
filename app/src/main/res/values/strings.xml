@@ -123,9 +123,18 @@
     <!-- Smart / away / rest -->
     <string name="smart_title">Working from home today</string>
     <string name="smart_body">No badge to stamp: your hour bank stays still. Enjoy the quiet.</string>
-    <string name="smart_quota_month" tools:ignore="PluralsCandidate">%1$d of %2$d remote days in %3$s</string>
-    <string name="smart_quota_week" tools:ignore="PluralsCandidate">%1$d of %2$d remote days this week</string>
-    <string name="smart_left" tools:ignore="PluralsCandidate">%1$d left</string>
+    <plurals name="smart_quota_month">
+        <item quantity="one">%1$d of %2$d remote day in %3$s</item>
+        <item quantity="other">%1$d of %2$d remote days in %3$s</item>
+    </plurals>
+    <plurals name="smart_quota_week">
+        <item quantity="one">%1$d of %2$d remote day this week</item>
+        <item quantity="other">%1$d of %2$d remote days this week</item>
+    </plurals>
+    <plurals name="smart_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
     <string name="smart_switch">I\'m at the office today</string>
     <string name="away_vacation_title">Enjoy your vacation!</string>
     <string name="away_vacation_body">Really switch off: nothing to stamp today.</string>
@@ -174,7 +183,10 @@
     <string name="calendar_back_today">Back to today</string>
     <string name="calendar_summary">%1$s summary</string>
     <string name="calendar_bank_month">Hour bank</string>
-    <string name="calendar_smart_week_rule" tools:ignore="PluralsCandidate">Remote work limit: %1$d days per week</string>
+    <plurals name="calendar_smart_week_rule">
+        <item quantity="one">Remote work limit: %1$d day per week</item>
+        <item quantity="other">Remote work limit: %1$d days per week</item>
+    </plurals>
     <string name="calendar_office_list">Office days</string>
     <string name="calendar_break">break %1$s – %2$s</string>
     <string name="calendar_break_assumed">%1$s minimum break (not stamped)</string>

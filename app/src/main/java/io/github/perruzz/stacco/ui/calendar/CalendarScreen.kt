@@ -96,6 +96,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -883,7 +884,7 @@ private fun MonthSummary(month: YearMonth, data: StaccoData, calendar: WorkCalen
         } else if (data.smart.period == SmartPeriod.WEEK) {
             Spacer(Modifier.height(12.dp))
             Text(
-                stringResource(R.string.calendar_smart_week_rule, data.smart.allowance),
+                pluralStringResource(R.plurals.calendar_smart_week_rule, data.smart.allowance, data.smart.allowance),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

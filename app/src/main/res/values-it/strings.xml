@@ -125,9 +125,21 @@
     <!-- Smart / away / rest -->
     <string name="smart_title">Oggi lavori da casa</string>
     <string name="smart_body">Niente cartellino da timbrare: la banca ore resta ferma. Goditi il silenzio.</string>
-    <string name="smart_quota_month">%1$d di %2$d giorni di smart a %3$s</string>
-    <string name="smart_quota_week">%1$d di %2$d giorni di smart questa settimana</string>
-    <string name="smart_left">%1$d rimasti</string>
+    <plurals name="smart_quota_month">
+        <item quantity="one">%1$d di %2$d giorno di smart a %3$s</item>
+        <item quantity="many">%1$d di %2$d giorni di smart a %3$s</item>
+        <item quantity="other">%1$d di %2$d giorni di smart a %3$s</item>
+    </plurals>
+    <plurals name="smart_quota_week">
+        <item quantity="one">%1$d di %2$d giorno di smart questa settimana</item>
+        <item quantity="many">%1$d di %2$d giorni di smart questa settimana</item>
+        <item quantity="other">%1$d di %2$d giorni di smart questa settimana</item>
+    </plurals>
+    <plurals name="smart_left">
+        <item quantity="one">%1$d rimasto</item>
+        <item quantity="many">%1$d rimasti</item>
+        <item quantity="other">%1$d rimasti</item>
+    </plurals>
     <string name="smart_switch">Oggi sono in sede</string>
     <string name="away_vacation_title">Buone ferie!</string>
     <string name="away_vacation_body">Stacca davvero: oggi non c\'è niente da timbrare.</string>
@@ -176,7 +188,11 @@
     <string name="calendar_back_today">Torna a oggi</string>
     <string name="calendar_summary">Riepilogo di %1$s</string>
     <string name="calendar_bank_month">Banca ore</string>
-    <string name="calendar_smart_week_rule">Limite smart working: %1$d giorni a settimana</string>
+    <plurals name="calendar_smart_week_rule">
+        <item quantity="one">Limite smart working: %1$d giorno a settimana</item>
+        <item quantity="many">Limite smart working: %1$d giorni a settimana</item>
+        <item quantity="other">Limite smart working: %1$d giorni a settimana</item>
+    </plurals>
     <string name="calendar_office_list">Giorni in sede</string>
     <string name="calendar_break">pausa %1$s – %2$s</string>
     <string name="calendar_break_assumed">pausa minima %1$s (non timbrata)</string>

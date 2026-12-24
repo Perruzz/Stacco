@@ -912,13 +912,14 @@ private fun RestHero(s: TodaySnapshot, hour: Float, sun: SunTimes, onWork: () ->
 fun SmartQuota(used: Int, allowance: Int, period: SmartPeriod, month: YearMonth, modifier: Modifier = Modifier) {
     val c = StaccoTheme.colors
     val over = used > allowance
+    val left = (allowance - used).coerceAtLeast(0)
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (period == SmartPeriod.MONTH) {
-                    stringResource(R.string.smart_quota_month, used, allowance, Fmt.monthName(month))
+                    pluralStringResource(R.plurals.smart_quota_month, allowance, used, allowance, Fmt.monthName(month))
                 } else {
-                    stringResource(R.string.smart_quota_week, used, allowance)
+                    pluralStringResource(R.plurals.smart_quota_week, allowance, used, allowance)
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = if (over) c.negative else MaterialTheme.colorScheme.onSurface,
@@ -926,7 +927,7 @@ fun SmartQuota(used: Int, allowance: Int, period: SmartPeriod, month: YearMonth,
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                stringResource(R.string.smart_left, (allowance - used).coerceAtLeast(0)),
+                pluralStringResource(R.plurals.smart_left, left, left),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

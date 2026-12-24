@@ -124,9 +124,21 @@
     <!-- Smart / away / rest -->
     <string name="smart_title">Hoje você trabalha de casa</string>
     <string name="smart_body">Sem ponto para bater: o banco de horas fica parado. Aproveite o silêncio.</string>
-    <string name="smart_quota_month">%1$d de %2$d dias de home office em %3$s</string>
-    <string name="smart_quota_week">%1$d de %2$d dias de home office nesta semana</string>
-    <string name="smart_left">restam %1$d</string>
+    <plurals name="smart_quota_month">
+        <item quantity="one">%1$d de %2$d dia de home office em %3$s</item>
+        <item quantity="many">%1$d de %2$d dias de home office em %3$s</item>
+        <item quantity="other">%1$d de %2$d dias de home office em %3$s</item>
+    </plurals>
+    <plurals name="smart_quota_week">
+        <item quantity="one">%1$d de %2$d dia de home office nesta semana</item>
+        <item quantity="many">%1$d de %2$d dias de home office nesta semana</item>
+        <item quantity="other">%1$d de %2$d dias de home office nesta semana</item>
+    </plurals>
+    <plurals name="smart_left">
+        <item quantity="one">resta %1$d</item>
+        <item quantity="many">restam %1$d</item>
+        <item quantity="other">restam %1$d</item>
+    </plurals>
     <string name="smart_switch">Hoje estou no escritório</string>
     <string name="away_vacation_title">Boas férias!</string>
     <string name="away_vacation_body">Desligue de verdade: hoje não tem ponto para bater.</string>
@@ -175,7 +187,11 @@
     <string name="calendar_back_today">Voltar para hoje</string>
     <string name="calendar_summary">Resumo de %1$s</string>
     <string name="calendar_bank_month">Banco de horas</string>
-    <string name="calendar_smart_week_rule">Limite de home office: %1$d dias por semana</string>
+    <plurals name="calendar_smart_week_rule">
+        <item quantity="one">Limite de home office: %1$d dia por semana</item>
+        <item quantity="many">Limite de home office: %1$d dias por semana</item>
+        <item quantity="other">Limite de home office: %1$d dias por semana</item>
+    </plurals>
     <string name="calendar_office_list">Dias presenciais</string>
     <string name="calendar_break">intervalo %1$s – %2$s</string>
     <string name="calendar_break_assumed">intervalo mínimo de %1$s (não registrado)</string>
