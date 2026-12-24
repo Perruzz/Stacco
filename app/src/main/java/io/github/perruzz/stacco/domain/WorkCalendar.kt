@@ -18,6 +18,13 @@ object Periods {
         return YearMonth.of(date.year, endMonth).atEndOfMonth()
     }
 
+    /** First day of the expiry period that contains [date], when a positive balance starts again from zero. */
+    fun expiryStart(date: LocalDate, period: ExpiryPeriod): LocalDate? {
+        if (period == ExpiryPeriod.NEVER) return null
+        val n = period.months
+        return LocalDate.of(date.year, (date.monthValue - 1) / n * n + 1, 1)
+    }
+
     fun isExpiryEnd(date: LocalDate, period: ExpiryPeriod): Boolean {
         if (period == ExpiryPeriod.NEVER) return false
         return date == date.with(TemporalAdjusters.lastDayOfMonth()) && date.monthValue % period.months == 0

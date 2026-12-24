@@ -243,7 +243,14 @@
     <string name="bank_today_delta">di cui oggi %1$s</string>
     <string name="bank_set">Imposta saldo</string>
     <string name="bank_add">Rettifica</string>
-    <string name="bank_days">%1$d gg</string>
+    <string name="bank_period_month">Questo mese</string>
+    <string name="bank_period_two_months">Questo bimestre</string>
+    <string name="bank_period_quarter">Questo trimestre</string>
+    <string name="bank_period_four_months">Questo quadrimestre</string>
+    <string name="bank_period_half_year">Questo semestre</string>
+    <string name="bank_period_year">Quest\'anno</string>
+    <string name="bank_period_last_year">Ultimi 12 mesi</string>
+    <string name="bank_period_all">Dall\'inizio</string>
     <string name="bank_chart_empty">Il grafico prenderà forma con le prossime giornate.</string>
     <string name="bank_deadlines">Scadenze</string>
     <string name="bank_all_good">Nessuna scadenza in vista: tutto sotto controllo.</string>
@@ -852,7 +859,7 @@
     <string name="hero_extra">Al lavoro da</string>
     <string name="hero_extra_sub">Giornata extra: va tutto in banca ore</string>
     <string name="calendar_worked_hours">Ore lavorate</string>
-    <string name="a11y_chart">Andamento degli ultimi %1$d giorni: da %2$s a %3$s</string>
+    <string name="a11y_chart">Andamento del saldo dal %1$s a oggi: da %2$s a %3$s</string>
     <!-- The settings index: what each subject is set to -->
     <string name="settings_about">Informazioni</string>
     <string name="settings_group_work">Il tuo lavoro</string>

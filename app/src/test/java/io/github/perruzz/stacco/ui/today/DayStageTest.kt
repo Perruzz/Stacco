@@ -9,7 +9,7 @@ import io.github.perruzz.stacco.domain.StaccoData
 import io.github.perruzz.stacco.domain.TodaySnapshot
 import io.github.perruzz.stacco.domain.WorkMode
 import io.github.perruzz.stacco.domain.WorkSettings
-import io.github.perruzz.stacco.ui.components.goldenTurns
+import io.github.perruzz.stacco.ui.components.lapTurns
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -126,7 +126,7 @@ class DayStageTest {
     fun `in after the end of the shift the ring says the hours, not the clock`() {
         val s = shiftDay(17, 0, DayRecord(entry = hm(15, 0), exit = hm(15, 42)))
         assertEquals(0.1f, ringOf(s, stageOf(s)).progress, 0.001f)
-        assertEquals(0f, ringOf(s, stageOf(s)).lap)
+        assertEquals(-2f, ringOf(s, stageOf(s)).lap)
     }
 
     private fun rounded(exit: Int, tolerance: Int = 0): TodaySnapshot {
@@ -172,19 +172,27 @@ class DayStageTest {
     }
 
     @Test
-    fun `an hour is a golden turn`() {
-        assertEquals(0f, goldenTurns(-90))
-        assertEquals(1 / 60f, goldenTurns(1), 0.0001f)
-        assertEquals(1f, goldenTurns(60))
-        assertEquals(2f, goldenTurns(300))
+    fun `an hour is a turn, one way or the other`() {
+        assertEquals(0f, lapTurns(0))
+        assertEquals(1 / 60f, lapTurns(1), 0.0001f)
+        assertEquals(-1 / 60f, lapTurns(-1), 0.0001f)
+        assertEquals(1f, lapTurns(60))
+        assertEquals(-1.5f, lapTurns(-90))
+        assertEquals(2f, lapTurns(300))
+        assertEquals(-2f, lapTurns(-300))
     }
 
     @Test
-    fun `a day left early stays open`() {
+    fun `a day left early stays open, and says by how much`() {
         val s = at(18, 0, afternoon.copy(exit = hm(15, 39)))
         val ring = ringOf(s, stageOf(s))
         assertEquals(459 / 510f, ring.progress, 0.001f)
-        assertEquals(0f, ring.lap)
+        assertEquals(-51 / 60f, ring.lap, 0.001f)
+    }
+
+    @Test
+    fun `nothing is missing until the day is over`() {
+        for (s in listOf(at(9, 0, morning), at(12, 10, lunch), at(16, 28, afternoon))) assertEquals(0f, ringOf(s, stageOf(s)).lap)
     }
 
     @Test

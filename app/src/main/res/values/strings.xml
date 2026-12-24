@@ -235,7 +235,14 @@
     <string name="bank_today_delta">of which today %1$s</string>
     <string name="bank_set">Set balance</string>
     <string name="bank_add">Adjust</string>
-    <string name="bank_days" tools:ignore="PluralsCandidate">%1$d d</string>
+    <string name="bank_period_month">This month</string>
+    <string name="bank_period_two_months">These two months</string>
+    <string name="bank_period_quarter">This quarter</string>
+    <string name="bank_period_four_months">These four months</string>
+    <string name="bank_period_half_year">This half-year</string>
+    <string name="bank_period_year">This year</string>
+    <string name="bank_period_last_year">Last 12 months</string>
+    <string name="bank_period_all">Since the start</string>
     <string name="bank_chart_empty">The chart will take shape over the next few days.</string>
     <string name="bank_deadlines">Deadlines</string>
     <string name="bank_all_good">No deadlines ahead: everything under control.</string>
@@ -825,7 +832,7 @@
     <string name="hero_extra">Working for</string>
     <string name="hero_extra_sub">Extra day: it all goes to the hour bank</string>
     <string name="calendar_worked_hours">Hours worked</string>
-    <string name="a11y_chart" tools:ignore="PluralsCandidate">Trend of the last %1$d days: from %2$s to %3$s</string>
+    <string name="a11y_chart">Balance since %1$s: from %2$s to %3$s</string>
     <!-- The settings index: what each subject is set to -->
     <string name="settings_about">About</string>
     <string name="settings_group_work">Your work</string>

@@ -65,7 +65,7 @@ import io.github.perruzz.stacco.domain.WhatIf
 import io.github.perruzz.stacco.ui.Landing
 import io.github.perruzz.stacco.ui.LocalSkyStage
 import io.github.perruzz.stacco.ui.components.DayRing
-import io.github.perruzz.stacco.ui.components.GOLDEN_TURNS
+import io.github.perruzz.stacco.ui.components.LAP_TURNS
 import io.github.perruzz.stacco.ui.components.Pill
 import io.github.perruzz.stacco.ui.components.RingHead
 import io.github.perruzz.stacco.ui.components.RingMarker
@@ -73,7 +73,7 @@ import io.github.perruzz.stacco.ui.components.RingSpan
 import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.Segments
 import io.github.perruzz.stacco.ui.components.StampDial
-import io.github.perruzz.stacco.ui.components.goldenTurns
+import io.github.perruzz.stacco.ui.components.lapTurns
 import io.github.perruzz.stacco.ui.components.lastWhile
 import io.github.perruzz.stacco.ui.components.waitTurn
 import io.github.perruzz.stacco.ui.theme.HeroNumber
@@ -107,7 +107,7 @@ internal data class RingDay(
     val breakSpan: Pair<Float, Float>?,
     /** The other exit (with the hour bank, or the standard one), when it comes first. */
     val marker: Float?,
-    /** Time past the exit as golden turns, an hour each. */
+    /** Time past the exit in turns outside the ring, an hour each; below zero what a finished day is short of. */
     val lap: Float,
 )
 
@@ -119,7 +119,9 @@ internal fun ringOf(s: TodaySnapshot, stage: DayStage): RingDay {
     val end = (if (stage == DayStage.DONE) p.standardExit else s.targetExit) ?: return empty
     val result = p.result
     // In after the end of the shift: there is no way from the entry to the exit to walk.
-    if (end <= entry && p.required > 0) return empty.copy(progress = if (result != null) (result.worked.toFloat() / result.required).coerceIn(0f, 1f) else 0f)
+    if (end <= entry && p.required > 0) {
+        return if (result == null) empty else empty.copy(progress = (result.worked.toFloat() / result.required).coerceIn(0f, 1f), lap = lapTurns(result.delta))
+    }
     val now = s.record.exit?.times(60) ?: s.nowSeconds
     // On a day off nothing is due: the ring is closed from the start and every minute goes past it.
     val length = ((end - entry) * 60f).coerceAtLeast(1f)
@@ -139,9 +141,9 @@ internal fun ringOf(s: TodaySnapshot, stage: DayStage): RingDay {
         breakSpan = span?.takeIf { it.second > it.first },
         marker = other?.takeIf { stage != DayStage.DONE && it in (entry + 1) until end }?.let { share(it * 60) },
         lap = when {
-            result != null -> goldenTurns(result.delta)
+            result != null -> lapTurns(result.delta)
             s.recovering -> 0f
-            else -> ((now - end * 60) / 3600f).coerceIn(0f, GOLDEN_TURNS)
+            else -> ((now - end * 60) / 3600f).coerceIn(0f, LAP_TURNS)
         },
     )
 }

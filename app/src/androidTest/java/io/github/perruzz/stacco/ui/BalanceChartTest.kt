@@ -22,9 +22,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.perruzz.stacco.domain.BankLedger
+import io.github.perruzz.stacco.domain.BankTrend
 import io.github.perruzz.stacco.ui.bank.BalanceChart
 import io.github.perruzz.stacco.ui.bank.BalanceHero
-import io.github.perruzz.stacco.ui.bank.Trend
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -48,9 +48,12 @@ class BalanceChartTest {
 
     // The balance is low but on the last day: elsewhere only the cursor's line gets to the top of the chart.
     private val today = LocalDate.of(2026, 12, 16)
-    private val trend = Trend(
-        days = List(DAYS) { today.minusDays(DAYS - 1L - it) },
-        balances = List(DAYS) { if (it == DAYS - 1) 600 else 60 + it },
+    private var trend by mutableStateOf(
+        BankTrend(
+            opening = 60,
+            days = List(DAYS) { today.minusDays(DAYS - 1L - it) },
+            balances = List(DAYS) { if (it == DAYS - 1) 600 else 60 + it },
+        ),
     )
     private var looked by mutableStateOf<Int?>(null)
 
@@ -61,7 +64,7 @@ class BalanceChartTest {
             StaccoTheme(darkTheme = false) {
                 // In a layer of its own, like every card of the screen.
                 Box(Modifier.fillMaxWidth().background(Color.White).graphicsLayer {}.testTag("chart")) {
-                    BalanceChart(trend, looked, onLook = { looked = it })
+                    BalanceChart(trend, "This month", looked, onLook = { looked = it })
                 }
             }
         }
@@ -89,7 +92,7 @@ class BalanceChartTest {
     private fun assertCursorUnder(x: Float) {
         val at = cursor()
         assertNotNull("no cursor with the finger at $x", at)
-        assertEquals("the cursor and the finger", x, at!!, 0.5f / (DAYS - 1))
+        assertEquals("the cursor and the finger", x, at!!, 0.5f / DAYS)
     }
 
     @Test
@@ -135,23 +138,48 @@ class BalanceChartTest {
     }
 
     @Test
-    fun aLongerPeriodGrowsOutOfTheShapeOnScreen() {
-        val longer = Trend(
+    fun theFirstDayOfAPeriodCanBeReadToo() {
+        trend = BankTrend(opening = 0, days = listOf(LocalDate.of(2027, 1, 1)), balances = listOf(12))
+        show()
+        assertNull(cursor())
+        // It is the only one there is: at the end of the line, wherever the finger comes down.
+        for (x in listOf(0.2f, 0.7f)) {
+            rest(x)
+            assertEquals(0, looked)
+            assertEquals(1f - with(rule.density) { 20.dp.toPx() } / chart.fetchSemanticsNode().size.width, cursor()!!, 0.01f)
+            chart.performTouchInput { up() }
+            rule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun aYearIsReadToTheDay() {
+        trend = BankTrend(opening = 60, days = List(366) { LocalDate.of(2028, 1, 1).plusDays(it.toLong()) }, balances = List(366) { if (it == 365) 600 else 60 + it % 40 })
+        show()
+        rest(0.1f)
+        val seen = mutableSetOf<Int>()
+        for (step in 10..90) {
+            move(step / 100f)
+            rule.waitForIdle()
+            seen += looked!!
+        }
+        assertEquals("a day for every place of the finger", 81, seen.size)
+        assertCursorUnder(0.9f)
+    }
+
+    @Test
+    fun aNewShapeGrowsOutOfTheOneOnScreen() {
+        val longer = BankTrend(
+            opening = 0,
             days = List(91) { today.minusDays(90L - it) },
             balances = List(91) { if (it == 90) 600 else (it * 37 % 400) - 120 },
         )
-        var shown by mutableStateOf(trend)
-        rule.setContent {
-            StaccoTheme(darkTheme = false) {
-                Box(Modifier.fillMaxWidth().background(Color.White).graphicsLayer {}.testTag("chart")) { BalanceChart(shown, null, onLook = {}) }
-            }
-        }
-        rule.waitForIdle()
+        show()
         fun picture() = chart.captureToImage().toPixelMap().let { p -> IntArray((p.width / 6) * (p.height / 6)) { i -> (p[i % (p.width / 6) * 6, i / (p.width / 6) * 6].green * 255).toInt() } }
         fun between(a: IntArray, b: IntArray) = a.indices.sumOf { abs(a[it] - b[it]) }
         rule.mainClock.autoAdvance = false
         val frames = mutableListOf(picture())
-        shown = longer
+        trend = longer
         repeat(30) {
             rule.mainClock.advanceTimeByFrame()
             frames += picture()

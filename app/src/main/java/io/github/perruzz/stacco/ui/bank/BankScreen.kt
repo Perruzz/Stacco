@@ -1,6 +1,5 @@
 package io.github.perruzz.stacco.ui.bank
 
-import io.github.perruzz.stacco.ui.components.Segments
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import io.github.perruzz.stacco.ui.components.MaxContentWidth
@@ -54,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,6 +73,8 @@ import io.github.perruzz.stacco.domain.Engine
 import io.github.perruzz.stacco.ui.oncall.RecoveryCard
 import io.github.perruzz.stacco.domain.AlertPlanner
 import io.github.perruzz.stacco.domain.BankLedger
+import io.github.perruzz.stacco.domain.BankTrend
+import io.github.perruzz.stacco.domain.ExpiryPeriod
 import io.github.perruzz.stacco.domain.Movement
 import io.github.perruzz.stacco.domain.MovementKind
 import io.github.perruzz.stacco.domain.RecoveryLedger
@@ -104,15 +106,16 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import io.github.perruzz.stacco.domain.BankAlert
 import io.github.perruzz.stacco.ui.components.DialogFor
@@ -123,6 +126,7 @@ import io.github.perruzz.stacco.ui.theme.HeroNumber
 import io.github.perruzz.stacco.ui.theme.HeroUnit
 import io.github.perruzz.stacco.ui.theme.Motion
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -145,7 +149,6 @@ fun BankScreen(viewModel: MainViewModel) {
     var settingVacation by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Movement?>(null) }
-    var range by remember { mutableIntStateOf(30) }
     var fixing by remember { mutableStateOf<LocalDate?>(null) }
     // Before the working day under way (yesterday's during a night shift): those days are over.
     val toFix = remember(data) { Engine.daysToFix(data, Engine.activeDay(data, LocalDateTime.now()).date) }
@@ -165,7 +168,7 @@ fun BankScreen(viewModel: MainViewModel) {
     }
     val movements = remember(ledger) { ledger.movements.asReversed() }
     val grouped = remember(movements) { movements.groupBy { YearMonth.from(it.date) }.toList() }
-    val trend = remember(ledger, range, today) { trendOf(ledger, range, today) }
+    val trend = remember(ledger, data.bank.positiveExpiry) { ledger.trend(data.bank.positiveExpiry) }
     // The day under the finger on the chart: the big number shows its balance.
     var looked by remember(trend) { mutableStateOf<Int?>(null) }
 
@@ -189,16 +192,8 @@ fun BankScreen(viewModel: MainViewModel) {
         item(key = "chart") {
             Appear(1) {
                 Column {
-                    BalanceChart(trend, looked, onLook = { looked = it }, modifier = Modifier.bleed(minOf(side, 20.dp)))
-                    Spacer(Modifier.height(12.dp))
-                    Segments(
-                        options = listOf(30, 90),
-                        selected = range,
-                        onSelect = { range = it },
-                        modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 220.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                    ) { stringResource(R.string.bank_days, it) }
-                    Spacer(Modifier.height(14.dp))
+                    BalanceChart(trend, periodName(data.bank.positiveExpiry, trend), looked, onLook = { looked = it }, modifier = Modifier.bleed(minOf(side, 20.dp)))
+                    Spacer(Modifier.height(18.dp))
                     // Side by side when both fit whole, one under the other with large fonts on a narrow phone.
                     AdaptiveRow {
                         SoftButton(stringResource(R.string.bank_set), Icons.Rounded.EditCalendar, onClick = { setting = true })
@@ -351,24 +346,23 @@ private fun rulesSummary(expiry: String, negative: Boolean): String {
     return if (expiry == "NEVER") "$expiryText · $negativeText" else stringResource(R.string.rules_expiry, expiryText.lowercase()).replaceFirstChar { it.uppercase() } + " · " + negativeText
 }
 
-/** The balance at the end of each day of the period, the last one today. */
-internal class Trend(val days: List<LocalDate>, val balances: List<Int>) {
-    val empty: Boolean get() = balances.size < 2
-}
-
-private fun trendOf(ledger: BankLedger, range: Int, today: LocalDate): Trend {
-    val firstKnown = ledger.daily.firstOrNull()?.first ?: return Trend(emptyList(), emptyList())
-    val rangeStart = today.minusDays(range.toLong() - 1)
-    val start = if (firstKnown.isAfter(rangeStart)) firstKnown else rangeStart
-    val byDate = ledger.daily.toMap()
-    var last = ledger.daily.lastOrNull { it.first.isBefore(start) }?.second ?: 0
-    val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.toList()
-    return Trend(days, days.map { day -> (byDate[day] ?: last).also { last = it } })
-}
+/** The period of the chart in words: the one its hours expire with. */
+@Composable
+private fun periodName(expiry: ExpiryPeriod, trend: BankTrend): String = stringResource(
+    when (expiry) {
+        ExpiryPeriod.MONTHLY -> R.string.bank_period_month
+        ExpiryPeriod.BIMONTHLY -> R.string.bank_period_two_months
+        ExpiryPeriod.QUARTERLY -> R.string.bank_period_quarter
+        ExpiryPeriod.FOUR_MONTHLY -> R.string.bank_period_four_months
+        ExpiryPeriod.SEMIANNUAL -> R.string.bank_period_half_year
+        ExpiryPeriod.ANNUAL -> R.string.bank_period_year
+        ExpiryPeriod.NEVER -> if (trend.days.size >= 365) R.string.bank_period_last_year else R.string.bank_period_all
+    },
+)
 
 /** The balance in big figures on the sky; with a finger on the chart, that of the day it points at. */
 @Composable
-internal fun BalanceHero(ledger: BankLedger, trend: Trend, looked: Int?) {
+internal fun BalanceHero(ledger: BankLedger, trend: BankTrend, looked: Int?) {
     val balance = looked?.let { trend.balances.getOrNull(it) } ?: ledger.balance
     val ink by animateColorAsState(deltaColor(balance), tween(260), label = "balance")
     val day = looked?.let { trend.days.getOrNull(it) }
@@ -392,7 +386,7 @@ internal fun BalanceHero(ledger: BankLedger, trend: Trend, looked: Int?) {
         RollingText(Fmt.duration(balance, signed = true), style = HeroNumber, unitStyle = HeroUnit, unitColor = ink, color = ink, rollIn = true)
         // The line is always there, so that the chart does not move when it has nothing to say.
         val note = when {
-            looked != null -> trend.balances.getOrNull(looked - 1)?.let { before -> (balance - before).takeIf { it != 0 } }?.let { Fmt.duration(it, signed = true) }
+            looked != null -> (balance - trend.before(looked)).takeIf { it != 0 }?.let { Fmt.duration(it, signed = true) }
             else -> ledger.todayDelta?.let { stringResource(R.string.bank_today_delta, Fmt.duration(it, signed = true)) }
         }
         Text(note.orEmpty(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -406,8 +400,11 @@ private fun Modifier.bleed(margin: Dp): Modifier = layout { measurable, constrai
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
 }
 
-/** Points the chart is drawn through, whatever its days: two periods can turn into each other. */
-private const val SAMPLES = 121
+/**
+ * Points the chart is drawn through, whatever its days: a shape can turn into another. As many as the
+ * longest period has balances, those of a leap year and the one it opened with.
+ */
+private const val SAMPLES = 367
 
 /** A trend as heights from 0 (bottom) to 1 (top), with the height of the zero line. */
 private class Curve(val heights: FloatArray, val zero: Float)
@@ -423,8 +420,8 @@ private class Morph(val from: Curve, val to: Curve) {
     fun now() = Curve(FloatArray(SAMPLES) { height(it) }, zero)
 }
 
-private fun curveOf(trend: Trend): Curve {
-    val values = trend.balances
+private fun curveOf(trend: BankTrend): Curve {
+    val values = trend.points
     val high = max(60, values.max())
     val low = min(values.min(), 0).let { if (it == 0) -high / 7 else min(-60, it) }
     fun height(v: Float) = (v - low) / (high - low)
@@ -439,11 +436,12 @@ private fun curveOf(trend: Trend): Curve {
 }
 
 /**
- * The balance day by day, from one edge of the screen to the other. It draws itself, turns from a
- * month into three without starting over, and a finger along it reads each day, with a tick a day.
+ * The balance day by day over the [period] under way, from one edge of the screen to the other: it
+ * sets off from what the period opened with and each day ends a step further on. It draws itself,
+ * turns into its new shape when the balance changes, and a finger along it reads each day.
  */
 @Composable
-internal fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, modifier: Modifier = Modifier) {
+internal fun BalanceChart(trend: BankTrend, period: String, looked: Int?, onLook: (Int?) -> Unit, modifier: Modifier = Modifier) {
     if (trend.empty) {
         Text(
             stringResource(R.string.bank_chart_empty),
@@ -460,7 +458,7 @@ internal fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mo
     val axis = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
     val ink = MaterialTheme.colorScheme.onSurface
     val haptics = LocalHapticFeedback.current
-    // Each new period starts from the shape on screen, with a progress of its own that is at zero from
+    // Each new shape starts from the one on screen, with a progress of its own that is at zero from
     // the first frame: with one for all of them, the new shape flashed whole before setting off.
     val last = remember { arrayOfNulls<Morph>(1) }
     val morph = remember(trend) {
@@ -480,10 +478,14 @@ internal fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mo
     val main = if (trend.balances.last() < 0) c.negative else c.positive
     val line = remember { Path() }
     val area = remember { Path() }
-    val description = stringResource(R.string.a11y_chart, count, Fmt.duration(trend.balances.first(), signed = true), Fmt.duration(trend.balances.last(), signed = true))
+    // With its year when it is another one: "25 December" may well be tomorrow.
+    val from = trend.days.first().let { if (it.year == trend.days.last().year) Fmt.dayMonth(it) else Fmt.dayMonthYear(it) }
+    val description = Fmt.smooth(
+        stringResource(R.string.a11y_chart, from, Fmt.duration(trend.opening, signed = true), Fmt.duration(trend.balances.last(), signed = true)),
+    )
 
     Column(modifier) {
-        Canvas(
+        Spacer(
             Modifier
                 .fillMaxWidth()
                 .height(196.dp)
@@ -491,11 +493,19 @@ internal fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mo
                 .pointerInput(count) {
                     val pad = CHART_PAD.toPx()
                     var day = -1
+                    var ticked = -1
                     fun read(x: Float) {
-                        val now = ((x - pad) / (size.width - 2 * pad) * (count - 1)).roundToInt().coerceIn(0, count - 1)
+                        val step = (size.width - 2 * pad) / count
+                        val now = ((x - pad) / step - 1f).roundToInt().coerceIn(0, count - 1)
                         if (now == day) return
                         val landing = day < 0
-                        if (!landing) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                        // A tick a day, as long as they are far enough apart to be felt one by one.
+                        if (landing) {
+                            ticked = now
+                        } else if (abs(now - ticked) * step >= 3.dp.toPx()) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                            ticked = now
+                        }
                         day = now
                         look(now)
                         // It shows up under the finger, then glides from day to day; when the finger
@@ -523,63 +533,89 @@ internal fun BalanceChart(trend: Trend, looked: Int?, onLook: (Int?) -> Unit, mo
                             look(null)
                         }
                     }
-                },
-        ) {
-            val pad = CHART_PAD.toPx()
-            val w = size.width - 2 * pad
-            val top = 14.dp.toPx()
-            val h = size.height - top - 6.dp.toPx()
-            fun heightAt(i: Int) = morph.height(i)
-            fun y(height: Float) = top + h * (1f - height)
-            val zeroY = y(morph.zero)
-
-            line.rewind()
-            area.rewind()
-            for (i in 0 until SAMPLES) {
-                val x = pad + w * i / (SAMPLES - 1)
-                if (i == 0) line.moveTo(x, y(heightAt(0))) else line.lineTo(x, y(heightAt(i)))
-            }
-            area.addPath(line)
-            // The colour goes on to the edge of the screen on both sides.
-            area.lineTo(size.width - pad, zeroY)
-            area.lineTo(pad, zeroY)
-            area.close()
-
-            drawLine(axis, Offset(0f, zeroY), Offset(size.width, zeroY), strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())))
-            val end = pad + w * reveal.value
-            clipRect(right = end) {
-                drawPath(area, Brush.verticalGradient(listOf(c.positive.copy(alpha = 0.34f), c.positive.copy(alpha = 0.02f)), startY = top, endY = zeroY), alpha = 1f - 0.45f * touch)
-                if (zeroY < size.height - 8.dp.toPx()) {
-                    clipRect(top = zeroY) {
-                        drawPath(area, Brush.verticalGradient(listOf(c.negative.copy(alpha = 0.02f), c.negative.copy(alpha = 0.34f)), startY = zeroY, endY = size.height))
-                    }
                 }
-                drawPath(line, main.copy(alpha = 1f - 0.4f * touch), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
+                // The shape is worked out again only when it changes: a line that draws itself and a
+                // cursor that moves along it take no more than drawing it.
+                .drawWithCache {
+                    val pad = CHART_PAD.toPx()
+                    val w = size.width - 2 * pad
+                    val top = 14.dp.toPx()
+                    val h = size.height - top - 6.dp.toPx()
+                    fun y(height: Float) = top + h * (1f - height)
+                    val ys = FloatArray(SAMPLES) { y(morph.height(it)) }
+                    val zeroY = y(morph.zero)
+                    line.rewind()
+                    for (i in 0 until SAMPLES) {
+                        val x = pad + w * i / (SAMPLES - 1)
+                        if (i == 0) line.moveTo(x, ys[0]) else line.lineTo(x, ys[i])
+                    }
+                    area.rewind()
+                    area.addPath(line)
+                    area.lineTo(size.width - pad, zeroY)
+                    area.lineTo(pad, zeroY)
+                    area.close()
+                    val above = Brush.verticalGradient(listOf(c.positive.copy(alpha = 0.34f), c.positive.copy(alpha = 0.02f)), startY = top, endY = zeroY)
+                    val below = Brush.verticalGradient(listOf(c.negative.copy(alpha = 0.02f), c.negative.copy(alpha = 0.34f)), startY = zeroY, endY = size.height)
+                    val dashes = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
 
-            fun pointAt(share: Float): Offset {
-                val at = share * (SAMPLES - 1)
-                val a = at.toInt().coerceAtMost(SAMPLES - 2)
-                return Offset(pad + w * share, y(heightAt(a) + (heightAt(a + 1) - heightAt(a)) * (at - a)))
-            }
-            // Today's dot, travelling with the line while it draws itself.
-            val head = pointAt(reveal.value.coerceIn(0f, 1f))
-            drawCircle(main.copy(alpha = 0.22f * (1f - touch)), radius = 10.dp.toPx(), center = head)
-            drawCircle(main.copy(alpha = 1f - 0.5f * touch), radius = 5.dp.toPx(), center = head)
-            if (touch > 0f) {
-                // Within the chart, wherever the spring or a shorter period may take it.
-                val at = pointAt((cursor.value / (count - 1)).coerceIn(0f, 1f))
-                clipRect(right = at.x) { drawPath(line, main, alpha = touch, style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-                drawLine(ink.copy(alpha = 0.35f * touch), Offset(at.x, 0f), Offset(at.x, size.height), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(main.copy(alpha = 0.25f * touch), radius = 15.dp.toPx() * touch, center = at)
-                drawCircle(Color.White.copy(alpha = touch), radius = 7.dp.toPx() * touch, center = at)
-                drawCircle(main.copy(alpha = touch), radius = 4.6.dp.toPx() * touch, center = at)
-            }
-        }
-        Row(Modifier.padding(horizontal = CHART_PAD).padding(top = 4.dp)) {
-            Text(Fmt.dayMonth(trend.days.first()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.relative_today), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    fun pointAt(share: Float): Offset {
+                        val at = share * (SAMPLES - 1)
+                        val a = at.toInt().coerceAtMost(SAMPLES - 2)
+                        return Offset(pad + w * share, ys[a] + (ys[a + 1] - ys[a]) * (at - a))
+                    }
+                    onDrawBehind {
+                        drawLine(axis, Offset(0f, zeroY), Offset(size.width, zeroY), strokeWidth = 1.dp.toPx(), pathEffect = dashes)
+                        clipRect(right = pad + w * reveal.value) {
+                            drawPath(area, above, alpha = 1f - 0.45f * touch)
+                            if (zeroY < size.height - 8.dp.toPx()) clipRect(top = zeroY) { drawPath(area, below) }
+                            drawPath(line, main.copy(alpha = 1f - 0.4f * touch), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                        // Today's dot, travelling with the line while it draws itself.
+                        val head = pointAt(reveal.value.coerceIn(0f, 1f))
+                        drawCircle(main.copy(alpha = 0.22f * (1f - touch)), radius = 10.dp.toPx(), center = head)
+                        drawCircle(main.copy(alpha = 1f - 0.5f * touch), radius = 5.dp.toPx(), center = head)
+                        if (touch > 0f) {
+                            // Within the chart, wherever the spring or a shorter period may take it.
+                            val at = pointAt(((cursor.value + 1f) / count).coerceIn(0f, 1f))
+                            clipRect(right = at.x) { drawPath(line, main, alpha = touch, style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+                            drawLine(ink.copy(alpha = 0.35f * touch), Offset(at.x, 0f), Offset(at.x, size.height), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                            drawCircle(main.copy(alpha = 0.25f * touch), radius = 15.dp.toPx() * touch, center = at)
+                            drawCircle(Color.White.copy(alpha = touch), radius = 7.dp.toPx() * touch, center = at)
+                            drawCircle(main.copy(alpha = touch), radius = 4.6.dp.toPx() * touch, center = at)
+                        }
+                    }
+                },
+        )
+        ChartEnds(from, period, stringResource(R.string.relative_today), Modifier.padding(horizontal = CHART_PAD).padding(top = 4.dp))
+    }
+}
+
+/**
+ * The first and the last day of the chart with its [period] between them, in the middle of the
+ * screen; with large fonts, when they leave it no room there, on a line of its own.
+ */
+@Composable
+private fun ChartEnds(from: String, period: String, to: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.labelMedium
+    val scheme = MaterialTheme.colorScheme
+    Layout(
+        content = {
+            Text(from, style = style, color = scheme.onSurfaceVariant)
+            Text(period, style = style, color = scheme.onSurface, textAlign = TextAlign.Center)
+            Text(to, style = style, color = scheme.onSurfaceVariant)
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) { parts, constraints ->
+        val width = constraints.maxWidth
+        val (first, name, last) = parts.map { it.measure(Constraints(maxWidth = width)) }
+        val middle = (width - name.width) / 2
+        val room = 12.dp.roundToPx()
+        val beside = middle >= maxOf(first.width, last.width) + room
+        val under = if (beside) 0 else maxOf(first.height, last.height)
+        layout(width, maxOf(first.height, last.height, under + name.height)) {
+            first.place(0, 0)
+            last.place(width - last.width, 0)
+            name.place(middle, under)
         }
     }
 }
@@ -681,7 +717,7 @@ private fun DeltaBar(minutes: Int, color: Color) {
         val middle = size.height / 2f
         val length = (minutes.coerceIn(-60, 60) / 60f) * (middle - w / 2f)
         val top = min(middle, middle - length) - w / 2f
-        drawRoundRect(color, Offset(x, top), Size(w, kotlin.math.abs(length) + w), radius)
+        drawRoundRect(color, Offset(x, top), Size(w, abs(length) + w), radius)
     }
 }
 

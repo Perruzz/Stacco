@@ -131,11 +131,13 @@ import io.github.perruzz.stacco.ui.components.RollingText
 import io.github.perruzz.stacco.ui.components.SectionLabel
 import io.github.perruzz.stacco.ui.components.StaccoCard
 import io.github.perruzz.stacco.ui.components.TextAndValue
+import io.github.perruzz.stacco.ui.components.bankLap
 import io.github.perruzz.stacco.ui.components.bouncyClickable
+import io.github.perruzz.stacco.ui.components.dayLine
 import io.github.perruzz.stacco.ui.components.fitOneLine
-import io.github.perruzz.stacco.ui.components.goldenLap
-import io.github.perruzz.stacco.ui.components.goldenTurns
+import io.github.perruzz.stacco.ui.components.lapTurns
 import io.github.perruzz.stacco.ui.components.pressScale
+import io.github.perruzz.stacco.ui.components.ringOpening
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
 import io.github.perruzz.stacco.ui.theme.container
 import io.github.perruzz.stacco.ui.theme.deltaColor
@@ -497,7 +499,7 @@ private val DAY_RING = 36.dp
 /** The corner of a day's cell: its frame when picked, its ribbon and its ripple. */
 private val DAY_CORNER = 17.dp
 
-/** The golden lap goes past its cell by about two dp: room for it where the pages of the months end. */
+/** The lap outside a ring goes past its cell by about two dp: room for it where the pages of the months end. */
 private val LAP_ROOM = 3.dp
 
 /** A day's number in its circle and a line under it, as tall as the fonts make it. */
@@ -621,9 +623,9 @@ private fun MonthGrid(
 
 /**
  * A day of the month. One spent at the office is a small ring, as full as the hours that were due,
- * like the big one of Today: what goes past them runs on outside it, a golden turn an hour. Any
- * other kind fills its cell and flows into the next day of the same kind; a working day still to
- * come is an empty ring, a day off just its number.
+ * like the big one of Today: what goes past them runs on outside it, a golden turn an hour, and what
+ * is missing goes back the other way, in red. Any other kind fills its cell and flows into the next
+ * day of the same kind; a working day still to come is an empty ring, a day off just its number.
  */
 @Composable
 private fun DayCell(
@@ -676,7 +678,7 @@ private fun DayCell(
         live != null -> live.share ?: if (live.extra > 0) 1f else 0f
         else -> 0f
     }
-    val turns = if (share == null) 0f else goldenTurns(delta ?: live?.extra ?: 0)
+    val turns = if (share == null) 0f else lapTurns(delta ?: live?.extra ?: 0)
     val disc = when {
         !inMonth -> Color.Transparent
         isToday -> scheme.primary
@@ -703,8 +705,8 @@ private fun DayCell(
     }
     val before = animateFloatAsState(if (joinsBefore) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 300f), label = "cell-before")
     val after = animateFloatAsState(if (joinsAfter) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 300f), label = "cell-after")
-    // One line for both: once the ring is closed it goes on into the golden lap.
-    val line = animateFloatAsState((share ?: 0f) + turns, spring(dampingRatio = 0.9f, stiffness = 120f), label = "cell-line")
+    val filled = animateFloatAsState(share ?: 0f, spring(dampingRatio = 0.9f, stiffness = 120f), label = "cell-share")
+    val beyond = animateFloatAsState(turns, spring(dampingRatio = 0.9f, stiffness = 120f), label = "cell-lap")
     val pick = animateFloatAsState(if (picked) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "cell-pick")
     val checked by remember { derivedStateOf { pick.value > 0.01f } }
     val primary = scheme.primary
@@ -769,7 +771,7 @@ private fun DayCell(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    // Picked, the day steps back into its frame, golden lap included.
+                    // Picked, the day steps back into its frame, with the lap outside its ring.
                     scaleX = 1f - 0.17f * pick.value
                     scaleY = scaleX
                 }
@@ -781,20 +783,19 @@ private fun DayCell(
                     if (disc.alpha > 0f) drawCircle(disc, radius = r - (if (isToday && share != null) stroke * 1.25f else 0f), center = at)
                     if (share != null) {
                         drawCircle(c.groove, radius = r, center = at, style = Stroke(stroke))
-                        val run = line.value * drawn()
-                        val sweep = run.coerceAtMost(1f)
-                        if (sweep > 0.004f) {
+                        val day = dayLine(filled.value, beyond.value, drawn(), ringOpening(r, stroke))
+                        if (day.ring > 0.004f) {
                             drawArc(
                                 ringColor,
                                 startAngle = -90f,
-                                sweepAngle = 360f * sweep,
+                                sweepAngle = 360f * day.ring,
                                 useCenter = false,
                                 topLeft = Offset(at.x - r, at.y - r),
                                 size = Size(r * 2, r * 2),
                                 style = Stroke(stroke, cap = StrokeCap.Round),
                             )
                         }
-                        goldenLap(at, inner = r + stroke / 2f + 0.7.dp.toPx(), line = 1.5.dp.toPx(), broad = 2.6.dp.toPx(), turns = run - 1f, color = c.gold)
+                        bankLap(at, inner = r + stroke / 2f + 0.7.dp.toPx(), line = 1.5.dp.toPx(), broad = 2.6.dp.toPx(), turns = day.lap, gained = c.gold, missing = c.negative)
                     }
                 }
                 .clearAndSetSemantics { },
@@ -817,7 +818,7 @@ private fun DayCell(
                         modifier = Modifier.widthIn(max = DAY_RING - 11.dp),
                     )
                 }
-                // Clear of the golden lap, which comes down to it on the longest days.
+                // Clear of the lap outside the ring, which comes down to it on the longest days.
                 if (office) Spacer(Modifier.height(1.5.dp))
                 val note = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, lineHeight = 14.sp)
                 // With large fonts "−1h05" is wider than its cell: it shrinks to fit, never cut.

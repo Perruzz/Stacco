@@ -74,4 +74,17 @@ class RingStopsTest {
         val head = colorAt(late, 0.97f)
         assertTrue("head at 97% partly back to the start color: $head", head.red > 0.2f && head.blue > 0.2f)
     }
+
+    @Test
+    fun `the end of a ring left open keeps its colour`() {
+        // A day a minute short, on the ring of Today: the start's round end begins where its own is over.
+        val short = 1f - ringOpening(radius = 110f, stroke = 10f)
+        val round = 0.0087f
+        val stops = ringStops(start, end, short, round, blend = 0f)
+        assertTrue("stops in order", stops.map { it.first }.zipWithNext().all { (a, b) -> b > a })
+        assertSame(end, colorAt(stops, short), "the end of the arc")
+        assertSame(end, colorAt(stops, short + round), "its round end")
+        assertSame(start, colorAt(stops, 1f - round), "the round end of the start")
+        assertSame(start, colorAt(stops, 1f), "a full turn")
+    }
 }

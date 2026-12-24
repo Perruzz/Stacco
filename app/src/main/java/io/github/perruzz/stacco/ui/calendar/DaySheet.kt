@@ -70,8 +70,8 @@ import io.github.perruzz.stacco.ui.components.SectionLabel
 import io.github.perruzz.stacco.ui.components.SheetColumn
 import io.github.perruzz.stacco.ui.components.SheetInsets
 import io.github.perruzz.stacco.ui.components.TimePickerDialog
-import io.github.perruzz.stacco.ui.components.goldenTurns
 import io.github.perruzz.stacco.ui.components.keepInSightWith
+import io.github.perruzz.stacco.ui.components.lapTurns
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
@@ -152,10 +152,11 @@ fun DaySheet(date: LocalDate, data: StaccoData, viewModel: MainViewModel, onDism
                     else -> 0f
                 }
                 val tone = if (shift != null && type == DayType.OFFICE) shiftColor(shift.color) else type.tint()
-                // The same ring as its cell on the calendar, with what went past the hours due outside it.
+                // The same ring as its cell on the calendar, with what went past the hours due, or is
+                // missing from them, outside it.
                 DayRing(
                     progress = share,
-                    lap = goldenTurns(calendar.delta(date) ?: 0),
+                    lap = lapTurns(calendar.delta(date) ?: 0),
                     colors = listOf(tone, tone.lighter(0.18f)),
                     trackColor = if (type == DayType.OFFICE || type == null) StaccoTheme.colors.groove else type.container(),
                     thickness = 5.dp,

@@ -26,8 +26,49 @@ data class BankLedger(
     /** End-of-day balance for each day from the first movement to today. */
     val daily: List<Pair<LocalDate, Int>>,
 ) {
+    /**
+     * The balance over the period under way: since the day the positive hours last started again from
+     * zero, by the rule [expiry]. A balance that never expires has no such day: its last twelve
+     * months. Never from before the first movement.
+     */
+    fun trend(expiry: ExpiryPeriod): BankTrend {
+        // A bank opened today has no trend yet.
+        if (daily.size < 2) return BankTrend.EMPTY
+        val known = daily.first().first
+        val today = daily.last().first
+        val from = Periods.expiryStart(today, expiry) ?: today.minusYears(1).plusDays(1)
+        val start = if (known.isAfter(from)) known else from
+        val period = daily.filter { !it.first.isBefore(start) }
+        // An anchor is what its day began with, not hours made or lost on that day.
+        val anchor = movements.firstOrNull { it.date == start }?.takeIf { it.kind == MovementKind.SET_BALANCE }
+        val opening = anchor ?: movements.lastOrNull { it.date.isBefore(start) }
+        return BankTrend(opening?.balanceAfter ?: 0, period.map { it.first }, period.map { it.second })
+    }
+
     companion object {
         val EMPTY = BankLedger(0, 0, null, emptyList(), emptyList())
+    }
+}
+
+/** The balance day by day over a period, as the chart of the hour bank shows it. */
+data class BankTrend(
+    /** What the period opened with, before its first day: nothing, when the hours of the one before have just expired. */
+    val opening: Int,
+    /** Every day from the first of the period to today. */
+    val days: List<LocalDate>,
+    /** The balance at the end of each of [days]. */
+    val balances: List<Int>,
+) {
+    val empty: Boolean get() = days.isEmpty()
+
+    /** All that the line goes through: the [opening], then day after day. */
+    val points: List<Int> get() = if (empty) emptyList() else listOf(opening) + balances
+
+    /** The balance day [i] of [days] began with. */
+    fun before(i: Int): Int = if (i == 0) opening else balances[i - 1]
+
+    companion object {
+        val EMPTY = BankTrend(0, emptyList(), emptyList())
     }
 }
 

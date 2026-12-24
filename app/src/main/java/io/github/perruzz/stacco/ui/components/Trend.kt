@@ -14,7 +14,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The balance over a few days as one smooth stroke, revealed from the left up to [drawn] (0–1),
+ * The balance day by day as one smooth stroke, revealed from the left up to [drawn] (0–1),
  * with a dot on the last day. No axis: it only says which way the balance is going.
  */
 internal fun DrawScope.drawTrend(values: List<Int>, color: Color, drawn: Float) {

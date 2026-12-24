@@ -872,8 +872,10 @@ private fun BankSummaryCard(s: TodaySnapshot, onOpen: () -> Unit) {
                     Text(stringResource(R.string.bank_card_today, Fmt.duration(delta, signed = true)), style = MaterialTheme.typography.labelLarge, color = deltaColor(delta))
                 }
             }
-            val recent = remember(ledger) { ledger.daily.takeLast(30).map { it.second } }
-            if (recent.size >= 3) Sparkline(recent, deltaColor(ledger.balance), Modifier.width(108.dp).height(52.dp))
+            // The chart of the hour bank, in small: the same days.
+            val expiry = s.data.bank.positiveExpiry
+            val line = remember(ledger, expiry) { ledger.trend(expiry).points }
+            if (line.size >= 3) Sparkline(line, deltaColor(ledger.balance), Modifier.width(108.dp).height(52.dp))
             Spacer(Modifier.width(12.dp))
             Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(15.dp))
         }
@@ -881,7 +883,7 @@ private fun BankSummaryCard(s: TodaySnapshot, onOpen: () -> Unit) {
     }
 }
 
-/** The last days of the balance in one stroke. */
+/** The balance over its period in one stroke. */
 @Composable
 private fun Sparkline(values: List<Int>, color: Color, modifier: Modifier = Modifier) {
     val drawn = remember { Animatable(0f) }
