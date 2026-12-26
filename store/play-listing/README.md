@@ -1,6 +1,6 @@
-# Asset per Google Play: Stacco 3.2
+# Asset per Google Play: Stacco 3.3
 
-Tutto è stato generato dall'app vera (versione Play 3.2.0, con gli archi del calendario e il grafico che segue la scadenza del saldo) su un emulatore Pixel con dati di prova inventati ("Giulia" e, in inglese, "Emma"). Non c'è nessun dato reale.
+Tutto è stato generato dall'app vera (versione Play 3.2.0, con gli archi del calendario e il grafico che segue la scadenza del saldo) su un emulatore Pixel con dati di prova inventati ("Giulia" e, in inglese, "Emma"). Non c'è nessun dato reale. Valgono anche per la 3.3.0: le schermate che si vedono qui sono rimaste identiche, pixel per pixel.
 
 Su GitHub ci sono solo questa guida e gli script di `store/tools`. Le immagini e i video elencati qui sotto no: si rifanno con gli script, come spiegato in fondo.
 
