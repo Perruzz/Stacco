@@ -12,7 +12,7 @@ Su GitHub ci sono solo questa guida e gli script di `store/tools`. Le immagini e
 | `it-IT/stacco-video-it.mp4` | 1080×1920, 44,3 s, H.264 senza audio | Da caricare su YouTube: in Play Console va il link |
 | `en/…` | gli stessi file in inglese | Traduzione inglese della scheda |
 
-Percorso in Play Console: **Aumenta il numero di utenti → Presenza nello store → Scheda dello store principale → Grafica**. L'inglese si aggiunge da **Gestisci traduzioni**, caricando gli asset della cartella `en`.
+Percorso in Play Console: **Aumenta il numero di utenti → Presenza nello store → Scheda dello store principale → Grafica**. Lì vanno gli asset della lingua predefinita, quelli dell'altra si caricano da **Gestisci traduzioni**: con l'inglese come predefinita (vedi [testi.md](testi.md)) prima la cartella `en`, poi `it-IT`.
 
 Requisiti verificati (pagina di aiuto di Play Console sugli asset di anteprima):
 - 8 screenshot 9:16 da almeno 1080 px. Per pubblicare ne bastano 2, ma per comparire tra i consigli e nelle raccolte in evidenza ne servono almeno 4.
@@ -31,12 +31,9 @@ Requisiti verificati (pagina di aiuto di Play Console sugli asset di anteprima):
 
 Il video non ha audio, perché sul Play Store parte comunque muto. Se vuoi una musica di sottofondo per chi lo guarda su YouTube, aggiungila nell'editor di YouTube Studio. Scegli un brano della Libreria audio di YouTube che non richiede attribuzione, così non compaiono rivendicazioni né annunci.
 
-## Nella descrizione: i minigiochi
+## I testi
 
-Google Play vuole che ogni funzione dell'app sia descritta nella scheda e vieta quelle nascoste ([Deceptive Behavior, punto 5](https://support.google.com/googleplay/android-developer/answer/17006354)). Le scene di *Oggi* che diventano un minigioco quando si tengono premute vanno quindi nominate nella descrizione completa. Bastano queste righe:
-
-- **Italiano:** Nei giorni senza timbrature, come ferie, smart working o riposo, trovi una piccola scena animata. Toccala: se la tieni premuta diventa un minigioco.
-- **English:** On days without stamps, such as vacation, remote work or days off, you find a small animated scene. Tap it: if you hold it down, it turns into a mini game.
+Nome, descrizione breve, descrizione completa e note di versione sono in [testi.md](testi.md), in italiano e in inglese, già nelle lunghezze che Google accetta.
 
 ## Testi alternativi (massimo 140 caratteri)
 
