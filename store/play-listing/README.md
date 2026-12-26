@@ -1,6 +1,6 @@
 # Asset per Google Play: Stacco 3.3
 
-Tutto è stato generato dall'app vera (versione Play 3.2.0, con gli archi del calendario e il grafico che segue la scadenza del saldo) su un emulatore Pixel con dati di prova inventati ("Giulia" e, in inglese, "Emma"). Non c'è nessun dato reale. Valgono anche per la 3.3.0: le schermate che si vedono qui sono rimaste identiche, pixel per pixel.
+Tutto è stato generato dall'app vera (versione Play 3.2.0, con gli archi del calendario e il grafico che segue la scadenza del saldo) su un emulatore Pixel con dati di prova inventati ("Giulia" e, in inglese, "Emma"). Non c'è nessun dato reale. Valgono anche per la 3.3.1: le schermate che si vedono qui sono rimaste identiche, pixel per pixel.
 
 Su GitHub ci sono solo questa guida e gli script di `store/tools`. Le immagini e i video elencati qui sotto no: si rifanno con gli script, come spiegato in fondo.
 
@@ -30,6 +30,13 @@ Requisiti verificati (pagina di aiuto di Play Console sugli asset di anteprima):
 6. In Play Console, nel campo *Video di anteprima*, incolla il link nella forma `https://www.youtube.com/watch?v=ID`. Non usare un link a una playlist o a un canale, e non aggiungere minutaggi. Un video verticale sotto i 3 minuti YouTube lo mostra come Short: il link `watch?v=` con lo stesso ID funziona lo stesso.
 
 Il video non ha audio, perché sul Play Store parte comunque muto. Se vuoi una musica di sottofondo per chi lo guarda su YouTube, aggiungila nell'editor di YouTube Studio. Scegli un brano della Libreria audio di YouTube che non richiede attribuzione, così non compaiono rivendicazioni né annunci.
+
+## Nella descrizione: i minigiochi
+
+Google Play vuole che ogni funzione dell'app sia descritta nella scheda e vieta quelle nascoste ([Deceptive Behavior, punto 5](https://support.google.com/googleplay/android-developer/answer/17006354)). Le scene di *Oggi* che diventano un minigioco quando si tengono premute vanno quindi nominate nella descrizione completa. Bastano queste righe:
+
+- **Italiano:** Nei giorni senza timbrature, come ferie, smart working o riposo, trovi una piccola scena animata. Toccala: se la tieni premuta diventa un minigioco.
+- **English:** On days without stamps, such as vacation, remote work or days off, you find a small animated scene. Tap it: if you hold it down, it turns into a mini game.
 
 ## Testi alternativi (massimo 140 caratteri)
 
