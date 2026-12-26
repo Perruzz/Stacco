@@ -26,7 +26,8 @@ private const val AMBIENT_STEP_MS = 50L
 
 /**
  * One heartbeat for everything that moves slowly by itself: the mist and the stars, the sun on the
- * ring, the scenes of a day off, the morphing badges.
+ * ring, the morphing badges. The scenes of a day off are for looking at, and have a life of their own at
+ * every frame (see ui/scene/Porthole.kt).
  *
  * Each of them used to run its own endless animation, at every frame of the display (120 a second
  * on a phone). Sharing a clock that beats 20 times a second, they all move in the same few

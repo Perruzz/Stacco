@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -120,6 +121,7 @@ import io.github.perruzz.stacco.ui.components.waitTurn
 import io.github.perruzz.stacco.ui.components.readableWidth
 import io.github.perruzz.stacco.ui.oncall.OnCallCard
 import io.github.perruzz.stacco.ui.oncall.RecoveryReminderCard
+import io.github.perruzz.stacco.ui.scene.Scene
 import io.github.perruzz.stacco.ui.settings.openUrl
 import io.github.perruzz.stacco.ui.theme.CardTitle
 import io.github.perruzz.stacco.ui.theme.Motion
@@ -229,7 +231,9 @@ fun TodayScreen(viewModel: MainViewModel, onOpenTab: (MainTab) -> Unit) {
             }
             Passing(onCallFirst, s, if (onCallFirst) index++ else index, onCallCard)
 
-            // The hero steps back into the sky as the page comes up.
+            // The hero steps back into the sky as the page comes up; not while someone plays in it.
+            val stage = LocalSkyStage.current
+            val stays = animateFloatAsState(if (stage?.playing == true) 1f else 0f, tween(400), label = "hero-stays")
             Box(
                 under
                     .onSizeChanged { heroEnd = (it.height * 0.36f).toInt() }
@@ -237,8 +241,8 @@ fun TodayScreen(viewModel: MainViewModel, onOpenTab: (MainTab) -> Unit) {
                         // Kept as a picture once the page moves: fading and shrinking it then takes one
                         // texture a frame, instead of the dial, the ring and the digits painted again.
                         // At rest it is drawn in place, with no buffer and nothing cut at its edges.
-                        compositingStrategy = if (scroll.value > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                        val away = (scroll.value / (size.height * 1.1f)).coerceIn(0f, 1f)
+                        compositingStrategy = if (scroll.value > 0 && stays.value < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        val away = (scroll.value / (size.height * 1.1f)).coerceIn(0f, 1f) * (1f - stays.value)
                         alpha = 1f - away
                         scaleX = 1f - 0.09f * away
                         scaleY = scaleX

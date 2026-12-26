@@ -192,8 +192,8 @@ import io.github.perruzz.stacco.ui.components.StaccoMark
 import io.github.perruzz.stacco.ui.components.rememberAmbientTime
 import io.github.perruzz.stacco.ui.settings.ShiftEdit
 import io.github.perruzz.stacco.ui.theme.Motion
-import io.github.perruzz.stacco.ui.today.Scene
-import io.github.perruzz.stacco.ui.today.ScenePorthole
+import io.github.perruzz.stacco.ui.scene.Scene
+import io.github.perruzz.stacco.ui.scene.ScenePorthole
 import io.github.perruzz.stacco.ui.Landing
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned

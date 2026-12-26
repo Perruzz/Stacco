@@ -94,6 +94,8 @@ Sotto la ghiera scegli quale uscita vuoi vedere: **Standard**, oppure **Con banc
 
 **Smart working e trasferta.** Non si timbra: la giornata vale come lavorata e la banca ore resta ferma. Sotto il calendario vedi quanti giorni di smart working ti restano.
 
+**I giorni senza cartellino.** In *Oggi*, al posto del quadrante, c'è una piccola scena che cambia con la giornata e con l'ora. Toccala. Poi prova a tenerla premuta.
+
 **Esportare.** Nel riepilogo del mese tocca **CSV**: una riga per giorno con timbrature, pausa, ore lavorate e saldo, più i totali. Si apre con Excel, Numbers e Fogli Google.
 
 ## 6. Banca ore

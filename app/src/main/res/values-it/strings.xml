@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Tabs -->
     <string name="tab_today">Oggi</string>
@@ -878,4 +878,60 @@
     <string name="settings_sum_data">Esporta, importa o cancella tutto</string>
     <string name="settings_sum_bank">%1$s · scadenza %2$s</string>
     <string name="settings_sum_bank_never">%1$s · senza scadenza</string>
+
+    <!-- Le scene dei giorni liberi: che cosa ne dice TalkBack, e il giochino nascosto in ognuna -->
+    <string name="a11y_scene_home">Una casetta con il camino acceso</string>
+    <string name="a11y_scene_train">Un treno che corre davanti alle montagne</string>
+    <string name="a11y_scene_sea">Una barca a vela sul mare calmo</string>
+    <string name="a11y_scene_tea">Una tazza fumante con un cuore</string>
+    <string name="a11y_scene_fireworks">Fuochi d\'artificio sopra le colline</string>
+    <string name="a11y_scene_sprout">Una piantina che ondeggia al vento</string>
+    <string name="play_hint">E se tieni premuto?</string>
+    <string name="play_stop">Basta così</string>
+    <string name="play_again">Ancora una</string>
+    <string name="play_record">Il tuo record è %1$d</string>
+    <string name="play_record_new">Nuovo record!</string>
+    <string name="play_nothing">Stavolta niente: ci riprovi?</string>
+    <string name="play_home_how">Accarezza il gatto quando spunta. Occhio al cactus!</string>
+    <string name="play_train_how">Tieni premuto per andare, lascia per frenare. Fermati all\'orologio.</string>
+    <string name="play_sea_how">Tieni premuto per tuffarti, lascia per saltare</string>
+    <string name="play_fireworks_how" tools:ignore="PluralsCandidate">Un tocco solo: accendi almeno %1$d lanterne</string>
+    <string name="play_fireworks_goal">Un nuovo cielo: almeno %1$d in un colpo solo</string>
+    <string name="play_sprout_how">Muovi il dito e fai sbocciare i fiori</string>
+    <string name="play_tea_how">Tieni premuto e inspira</string>
+    <string name="play_tea_how_body">Il tè scotta, non c\'è fretta</string>
+    <string name="play_tea_in">Inspira…</string>
+    <string name="play_tea_in_body">Piano, insieme alla luce</string>
+    <string name="play_tea_full">E ora lascia</string>
+    <string name="play_tea_full_body">Soffia sul tè</string>
+    <string name="play_tea_out">Espira…</string>
+    <string name="play_tea_out_body">Il tè si sta raffreddando</string>
+    <string name="play_tea_done">Ecco, è perfetto</string>
+    <string name="play_tea_done_body">Bevilo con calma, e riguardati</string>
+    <!-- Il numero è scritto sopra, da solo -->
+    <plurals name="play_home_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">coccola</item>
+        <item quantity="many">coccole</item>
+        <item quantity="other">coccole</item>
+    </plurals>
+    <plurals name="play_train_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">passeggero a bordo</item>
+        <item quantity="many">passeggeri a bordo</item>
+        <item quantity="other">passeggeri a bordo</item>
+    </plurals>
+    <plurals name="play_sea_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">stella</item>
+        <item quantity="many">stelle</item>
+        <item quantity="other">stelle</item>
+    </plurals>
+    <plurals name="play_fireworks_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">lanterna</item>
+        <item quantity="many">lanterne</item>
+        <item quantity="other">lanterne</item>
+    </plurals>
+    <plurals name="play_sprout_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">fiore</item>
+        <item quantity="many">fiori</item>
+        <item quantity="other">fiori</item>
+    </plurals>
 </resources>

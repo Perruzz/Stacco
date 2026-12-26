@@ -21,13 +21,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
@@ -43,7 +48,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -76,6 +83,14 @@ import io.github.perruzz.stacco.ui.components.StampDial
 import io.github.perruzz.stacco.ui.components.lapTurns
 import io.github.perruzz.stacco.ui.components.lastWhile
 import io.github.perruzz.stacco.ui.components.waitTurn
+import io.github.perruzz.stacco.ui.scene.Play
+import io.github.perruzz.stacco.ui.scene.PlayActions
+import io.github.perruzz.stacco.ui.scene.PlayHint
+import io.github.perruzz.stacco.ui.scene.PlayWords
+import io.github.perruzz.stacco.ui.scene.Scene
+import io.github.perruzz.stacco.ui.scene.ScenePorthole
+import io.github.perruzz.stacco.ui.scene.accent
+import io.github.perruzz.stacco.ui.scene.rememberPlay
 import io.github.perruzz.stacco.ui.theme.HeroNumber
 import io.github.perruzz.stacco.ui.theme.HeroUnit
 import io.github.perruzz.stacco.ui.theme.Motion
@@ -587,48 +602,72 @@ private fun Targets(s: TodaySnapshot, stage: DayStage, onTarget: (ExitTarget) ->
     }
 }
 
-/** The top of Today on a day without stamps: a place to be, instead of an instrument. */
+/**
+ * The top of Today on a day without stamps: a place to be, instead of an instrument. And, for who holds a
+ * finger on it, to play in.
+ */
 @Composable
 internal fun RestingHero(scene: Scene, title: String, body: String, hour: Float, sun: SunTimes, modifier: Modifier = Modifier, actions: @Composable () -> Unit) {
     val sky = LocalSkyStage.current
+    val play = rememberPlay(scene)
+    val light = scene.accent(StaccoTheme.colors).let { if (StaccoTheme.dark) it else lerp(it, Color.White, 0.5f) }
+    val gold = StaccoTheme.colors.gold
+    LaunchedEffect(play.phase) {
+        // The light of the window goes over the whole page as a game begins, and when it was the best one.
+        if (play.phase == Play.Phase.READY) sky?.light(light) else if (play.phase == Play.Phase.OVER && play.record) sky?.light(gold)
+    }
+    DisposableEffect(play.playing) {
+        sky?.playing = play.playing
+        onDispose { sky?.playing = false }
+    }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val beside = maxWidth >= 600.dp
         val size = (if (beside) maxWidth * 0.44f else maxWidth * 0.86f).coerceAtMost(312.dp)
         val words = @Composable { mod: Modifier ->
-            Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-                Spacer(Modifier.height(8.dp))
-                Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 380.dp))
+            PlayWords(play, mod) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+                    Spacer(Modifier.height(8.dp))
+                    PlayHint(play) {
+                        Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 380.dp))
+                    }
+                }
             }
         }
+        // All of it in sight, with some room around, wherever the page was.
+        val view = remember { BringIntoViewRequester() }
+        val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val room = with(LocalDensity.current) { size.toPx().let { side -> Rect(-side * 0.08f, -side * 0.08f, side * 1.08f, side * 1.08f + below.toPx()) } }
+        LaunchedEffect(play.playing) { if (play.playing) view.bringIntoView(room) }
         val porthole = @Composable {
             ScenePorthole(
                 scene,
                 hour,
                 sun,
-                Modifier.size(size).onGloballyPositioned { place ->
+                Modifier.size(size).bringIntoViewRequester(view).onGloballyPositioned { place ->
                     val box = place.boundsInRoot()
                     sky?.ring = box
                     Landing.ring = Landing.Ring(box.center, radius = box.width / 2f)
                 },
+                play,
             )
         }
         if (beside) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    words(Modifier)
+                    words(Modifier.fillMaxWidth())
                     Spacer(Modifier.height(10.dp))
-                    actions()
+                    PlayActions(play, Modifier.fillMaxWidth(), actions)
                 }
                 Spacer(Modifier.width(20.dp))
                 porthole()
             }
         } else {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                words(Modifier.padding(top = 14.dp, bottom = 22.dp))
+                words(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 22.dp))
                 porthole()
                 Spacer(Modifier.height(14.dp))
-                actions()
+                PlayActions(play, Modifier.fillMaxWidth(), actions)
             }
         }
     }

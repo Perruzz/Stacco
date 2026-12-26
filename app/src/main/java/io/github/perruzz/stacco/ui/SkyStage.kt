@@ -26,6 +26,9 @@ class SkyStage {
     /** From 0 to 1, how far into a page of the settings: the landscape goes on a little with it. */
     var depth by mutableFloatStateOf(0f)
 
+    /** Someone plays with the scene of a day off: whatever is around it makes room. */
+    var playing by mutableStateOf(false)
+
     internal val pulse = Animatable(0f)
     internal var pulseColor by mutableStateOf(Color.White)
 

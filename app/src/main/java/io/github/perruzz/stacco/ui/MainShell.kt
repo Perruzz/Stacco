@@ -237,7 +237,9 @@ fun MainShell(viewModel: MainViewModel) {
                 }
                 StatusBarScrim(hour, sun, Modifier.align(Alignment.TopCenter))
                 LeafBurst(trigger = leaves, origin = { sky.center })
-                BottomScrim(Modifier.align(Alignment.BottomCenter))
+                // With a game on, the bar goes down and leaves it the whole screen.
+                val away = animateFloatAsState(if (sky.playing) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 240f), label = "bar-away")
+                BottomScrim(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = (1f - away.value).coerceIn(0f, 1f) })
                 ToastHost(
                     state = toast,
                     modifier = Modifier
@@ -249,7 +251,9 @@ fun MainShell(viewModel: MainViewModel) {
                     selected = tab,
                     onSelect = { tab = it },
                     dayShare = dayShare,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .graphicsLayer { translationY = away.value * size.height * 1.5f },
                 )
             }
         }

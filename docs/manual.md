@@ -94,6 +94,8 @@ Under the dial, choose which exit you want to see: **Standard**, or **With hour 
 
 **Remote work and trips.** Nothing to stamp: the day counts as worked and the hour bank stays still. Under the calendar you see how many remote days you have left.
 
+**Days without a badge.** On *Today*, where the dial would be, there is a small scene that changes with the day and the hour. Touch it. Then try holding it.
+
 **Export.** In the summary of the month tap **CSV**: one line a day with stamps, break, hours worked and balance, plus the totals. It opens in Excel, Numbers and Google Sheets.
 
 ## 6. Hour bank

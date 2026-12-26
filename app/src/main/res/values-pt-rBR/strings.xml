@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Tabs -->
     <string name="tab_today">Hoje</string>
     <string name="tab_calendar">Calendário</string>
@@ -877,4 +877,60 @@
     <string name="settings_sum_data">Exportar, importar ou apagar tudo</string>
     <string name="settings_sum_bank">%1$s · vencimento %2$s</string>
     <string name="settings_sum_bank_never">%1$s · sem vencimento</string>
+
+    <!-- As cenas dos dias livres: o que o TalkBack diz delas, e o joguinho escondido em cada uma -->
+    <string name="a11y_scene_home">Uma casinha com fumaça saindo da chaminé</string>
+    <string name="a11y_scene_train">Um trem passando diante das montanhas</string>
+    <string name="a11y_scene_sea">Um barco a vela no mar calmo</string>
+    <string name="a11y_scene_tea">Uma xícara fumegante com um coração</string>
+    <string name="a11y_scene_fireworks">Fogos de artifício sobre as colinas</string>
+    <string name="a11y_scene_sprout">Uma plantinha balançando ao vento</string>
+    <string name="play_hint">E se você segurar?</string>
+    <string name="play_stop">Já chega</string>
+    <string name="play_again">Mais uma vez</string>
+    <string name="play_record">Seu recorde é %1$d</string>
+    <string name="play_record_new">Novo recorde!</string>
+    <string name="play_nothing">Desta vez nada: tenta de novo?</string>
+    <string name="play_home_how">Faça carinho no gato quando ele aparecer. Cuidado com o cacto!</string>
+    <string name="play_train_how">Segure para andar, solte para frear. Pare no relógio.</string>
+    <string name="play_sea_how">Segure para mergulhar, solte para saltar</string>
+    <string name="play_fireworks_how" tools:ignore="PluralsCandidate">Um toque só: acenda pelo menos %1$d lanternas</string>
+    <string name="play_fireworks_goal">Um novo céu: pelo menos %1$d de uma só vez</string>
+    <string name="play_sprout_how">Mova o dedo e faça as flores desabrocharem</string>
+    <string name="play_tea_how">Segure e inspire</string>
+    <string name="play_tea_how_body">O chá está quente, sem pressa</string>
+    <string name="play_tea_in">Inspire…</string>
+    <string name="play_tea_in_body">Devagar, junto com a luz</string>
+    <string name="play_tea_full">Agora solte</string>
+    <string name="play_tea_full_body">Sopre o chá</string>
+    <string name="play_tea_out">Expire…</string>
+    <string name="play_tea_out_body">O chá está esfriando</string>
+    <string name="play_tea_done">Pronto, no ponto certo</string>
+    <string name="play_tea_done_body">Beba com calma e se cuide</string>
+    <!-- O número fica acima, sozinho -->
+    <plurals name="play_home_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">carinho</item>
+        <item quantity="many">carinhos</item>
+        <item quantity="other">carinhos</item>
+    </plurals>
+    <plurals name="play_train_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">passageiro a bordo</item>
+        <item quantity="many">passageiros a bordo</item>
+        <item quantity="other">passageiros a bordo</item>
+    </plurals>
+    <plurals name="play_sea_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">estrela</item>
+        <item quantity="many">estrelas</item>
+        <item quantity="other">estrelas</item>
+    </plurals>
+    <plurals name="play_fireworks_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">lanterna</item>
+        <item quantity="many">lanternas</item>
+        <item quantity="other">lanternas</item>
+    </plurals>
+    <plurals name="play_sprout_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">flor</item>
+        <item quantity="many">flores</item>
+        <item quantity="other">flores</item>
+    </plurals>
 </resources>

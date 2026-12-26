@@ -851,4 +851,55 @@
     <string name="settings_sum_data">Export, import or erase everything</string>
     <string name="settings_sum_bank">%1$s · expires %2$s</string>
     <string name="settings_sum_bank_never">%1$s · never expires</string>
+
+    <!-- The scenes of the days off: what TalkBack says of them, and the little game hidden in each -->
+    <string name="a11y_scene_home">A little house with smoke rising from the chimney</string>
+    <string name="a11y_scene_train">A train running past the mountains</string>
+    <string name="a11y_scene_sea">A sailing boat on a calm sea</string>
+    <string name="a11y_scene_tea">A steaming cup with a heart on it</string>
+    <string name="a11y_scene_fireworks">Fireworks over the hills</string>
+    <string name="a11y_scene_sprout">A young plant swaying in the wind</string>
+    <string name="play_hint">And if you keep holding it?</string>
+    <string name="play_stop">That\'s enough</string>
+    <string name="play_again">Once more</string>
+    <string name="play_record">Your best is %1$d</string>
+    <string name="play_record_new">New personal best!</string>
+    <string name="play_nothing">Nothing this time: shall we try again?</string>
+    <string name="play_home_how">Pet the cat when it peeks out. Mind the cactus!</string>
+    <string name="play_train_how">Hold to go, let go to brake. Stop at the clock.</string>
+    <string name="play_sea_how">Hold to dive, let go to leap</string>
+    <string name="play_fireworks_how" tools:ignore="PluralsCandidate">One touch: set off at least %1$d lanterns</string>
+    <string name="play_fireworks_goal">A new sky: at least %1$d in one go</string>
+    <string name="play_sprout_how">Move your finger and bring the buds into bloom</string>
+    <string name="play_tea_how">Hold and breathe in</string>
+    <string name="play_tea_how_body">The tea is hot, there\'s no hurry</string>
+    <string name="play_tea_in">Breathe in…</string>
+    <string name="play_tea_in_body">Slowly, along with the light</string>
+    <string name="play_tea_full">And now let go</string>
+    <string name="play_tea_full_body">Blow on the tea</string>
+    <string name="play_tea_out">Breathe out…</string>
+    <string name="play_tea_out_body">The tea is cooling down</string>
+    <string name="play_tea_done">There, just right</string>
+    <string name="play_tea_done_body">Drink it slowly, and take care</string>
+    <!-- The number is written above, on its own -->
+    <plurals name="play_home_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">cuddle</item>
+        <item quantity="other">cuddles</item>
+    </plurals>
+    <plurals name="play_train_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">passenger on board</item>
+        <item quantity="other">passengers on board</item>
+    </plurals>
+    <plurals name="play_sea_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">star</item>
+        <item quantity="other">stars</item>
+    </plurals>
+    <plurals name="play_fireworks_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">lantern</item>
+        <item quantity="other">lanterns</item>
+    </plurals>
+    <plurals name="play_sprout_points" tools:ignore="ImpliedQuantity">
+        <item quantity="one">flower</item>
+        <item quantity="other">flowers</item>
+    </plurals>
 </resources>
