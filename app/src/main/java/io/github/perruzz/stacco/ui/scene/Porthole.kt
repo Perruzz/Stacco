@@ -41,6 +41,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.ui.theme.Motion
 import io.github.perruzz.stacco.ui.theme.StaccoColors
@@ -88,9 +91,17 @@ internal fun ScenePorthole(scene: Scene, hour: Float, sun: SunTimes, modifier: M
     LaunchedEffect(scene) { opening.animateTo(1f, tween(900, easing = Motion.Arrive)) }
     var onScreen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(shown, onScreen) {
-        // Out of sight a game is not worth going on with.
-        if (onScreen) shown.run(haptics) else shown.stop()
+        if (!onScreen) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                shown.run(haptics)
+            } finally {
+                // Out of sight a game is not worth going on with.
+                shown.stop()
+            }
+        }
     }
     val said = stringResource(scene.description)
     val accent = scene.accent(c)

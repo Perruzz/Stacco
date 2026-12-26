@@ -12,10 +12,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import io.github.perruzz.stacco.ui.theme.Motion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** What Today and the sky behind it have to tell each other: where the dial is and the light of a stamp. */
 @Stable
-class SkyStage {
+class SkyStage(private val scope: CoroutineScope) {
     /** The day's ring on the screen, in the coordinates of the window. */
     var ring by mutableStateOf(Rect.Zero)
     val center: Offset get() = if (ring == Rect.Zero) Offset.Unspecified else ring.center
@@ -32,12 +34,14 @@ class SkyStage {
     internal val pulse = Animatable(0f)
     internal var pulseColor by mutableStateOf(Color.White)
 
-    /** A stamp lights up the sky, from the dial outwards. */
-    suspend fun light(color: Color) {
-        pulseColor = color
-        pulse.snapTo(0.001f)
-        pulse.animateTo(1f, tween(1250, easing = Motion.Arrive))
-        pulse.snapTo(0f)
+    /** A stamp lights up the sky, from the dial outwards. The light goes all the way, whatever becomes of who asked for it. */
+    fun light(color: Color) {
+        scope.launch {
+            pulseColor = color
+            pulse.snapTo(0.001f)
+            pulse.animateTo(1f, tween(1250, easing = Motion.Arrive))
+            pulse.snapTo(0f)
+        }
     }
 }
 

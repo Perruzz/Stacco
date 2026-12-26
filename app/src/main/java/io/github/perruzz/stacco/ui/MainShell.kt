@@ -96,7 +96,6 @@ import io.github.perruzz.stacco.ui.today.label
 import io.github.perruzz.stacco.ui.today.stampedMessage
 import io.github.perruzz.stacco.ui.util.Fmt
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 data class ToastData(
@@ -132,10 +131,10 @@ fun MainShell(viewModel: MainViewModel) {
     var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
     BackHandler(enabled = tab != MainTab.TODAY) { tab = MainTab.TODAY }
     val toast = remember { ToastState() }
-    val sky = remember { SkyStage() }
     var leaves by remember { mutableIntStateOf(0) }
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
+    val sky = remember { SkyStage(scope) }
     val c = StaccoTheme.colors
     val dayShare by viewModel.dayShare.collectAsStateWithLifecycle()
 
@@ -149,15 +148,13 @@ fun MainShell(viewModel: MainViewModel) {
                         actionLabel = resources.getString(R.string.action_undo),
                         onAction = { viewModel.undoStamp(event.date, event.previous) },
                     )
-                    scope.launch {
-                        sky.light(
-                            when (event.slot) {
-                                StampSlot.BREAK_OUT -> c.lunch
-                                StampSlot.EXIT -> c.gold
-                                else -> c.sun
-                            },
-                        )
-                    }
+                    sky.light(
+                        when (event.slot) {
+                            StampSlot.BREAK_OUT -> c.lunch
+                            StampSlot.EXIT -> c.gold
+                            else -> c.sun
+                        },
+                    )
                     if (event.slot == StampSlot.EXIT) leaves++
                 }
                 // The dial has turned into the day's result: a word only when it is not in sight. The
