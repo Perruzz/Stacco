@@ -67,6 +67,13 @@ android {
         }
     }
 
+    androidResources {
+        // Only the languages Stacco speaks (see Localized.kt). The libraries bring eighty more for a few
+        // words of their own: a phone in German and then in Italian took the app for a German one, and
+        // showed it in English.
+        localeFilters += listOf("en", "it", "pt-rBR")
+    }
+
     bundle {
         // Every language in every install: Stacco has its own language setting, whatever the
         // phone's language (see Localized.kt).

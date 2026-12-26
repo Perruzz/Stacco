@@ -129,7 +129,13 @@ object Engine {
     /** How long after its expected end a working day still counts as "current" past midnight. */
     private const val NIGHT_GRACE_MINUTES = 4 * 60
 
-    fun firstDayOfWeek(locale: Locale = Locale.getDefault()): DayOfWeek = WeekFields.of(locale).firstDayOfWeek
+    /**
+     * The first language of the phone, which may not be the one Stacco speaks on it (see Localized.kt): its
+     * country says what day a week begins with. The app sets it as it starts; in a test there is only one.
+     */
+    var phone: () -> Locale = { Locale.getDefault() }
+
+    fun firstDayOfWeek(locale: Locale = phone()): DayOfWeek = WeekFields.of(locale).firstDayOfWeek
 
     /**
      * Whether a stamp asked from outside the app (the widget, the tile, a notification button) may

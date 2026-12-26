@@ -1,5 +1,6 @@
 package io.github.perruzz.stacco.ui.util
 
+import io.github.perruzz.stacco.spoken
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -12,6 +13,9 @@ import kotlin.math.abs
 const val MINUS = "−"
 
 object Fmt {
+
+    /** The language of the dates: always that of the words around them. */
+    private val own: Locale get() = Locale.getDefault().spoken()
 
     /** "08:30" — minutes may exceed a day, the clock simply wraps. */
     fun time(minutes: Int?): String {
@@ -91,29 +95,29 @@ object Fmt {
         }
     }
 
-    fun longDate(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+    fun longDate(date: LocalDate, locale: Locale = own): String =
         longDateInline(date, locale).capitalized(locale)
 
     /** "martedì 10 novembre": the long date as it reads inside a sentence. */
-    fun longDateInline(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+    fun longDateInline(date: LocalDate, locale: Locale = own): String =
         date.write("EEEE d MMMM", "EEEE, d 'de' MMMM", locale)
 
-    fun longDateYear(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+    fun longDateYear(date: LocalDate, locale: Locale = own): String =
         date.write("EEEE d MMMM yyyy", "EEEE, d 'de' MMMM 'de' yyyy", locale).capitalized(locale)
 
-    fun shortDate(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+    fun shortDate(date: LocalDate, locale: Locale = own): String =
         date.write("EEE d MMM", "EEE, d 'de' MMM", locale).capitalized(locale)
 
-    fun dayMonth(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+    fun dayMonth(date: LocalDate, locale: Locale = own): String =
         date.write("d MMMM", "d 'de' MMMM", locale)
 
-    fun dayMonthYear(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+    fun dayMonthYear(date: LocalDate, locale: Locale = own): String =
         date.write("d MMMM yyyy", "d 'de' MMMM 'de' yyyy", locale)
 
-    fun monthYear(month: YearMonth, locale: Locale = Locale.getDefault()): String =
+    fun monthYear(month: YearMonth, locale: Locale = own): String =
         month.write("LLLL yyyy", "LLLL 'de' yyyy", locale).capitalized(locale)
 
-    fun monthName(month: YearMonth, locale: Locale = Locale.getDefault()): String =
+    fun monthName(month: YearMonth, locale: Locale = own): String =
         month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
 
     /**
@@ -121,7 +125,7 @@ object Fmt {
      * instead of "dal 8" and "il 11", "ad agosto" instead of "a agosto". The other languages of the
      * app have nothing of the kind.
      */
-    fun smooth(text: String, locale: Locale = Locale.getDefault()): String {
+    fun smooth(text: String, locale: Locale = own): String {
         if (locale.language != "it") return text
         val before = ARTICLE.replace(text) { m ->
             when (val word = m.groupValues[1]) {
@@ -138,14 +142,14 @@ object Fmt {
     private val TO_MONTH = Regex("\\ba (?=(?:aprile|agosto)\\b)")
 
     /** The weekday in three letters: "Lun", "Mon", "Seg". */
-    fun weekdayNarrow(dow: DayOfWeek, locale: Locale = Locale.getDefault()): String =
+    fun weekdayNarrow(dow: DayOfWeek, locale: Locale = own): String =
         dow.getDisplayName(TextStyle.SHORT_STANDALONE, locale).take(3).capitalized(locale)
 
     /**
      * The weekday in as few letters as tell the seven apart: two in Italian and English ("Lu",
      * "Mo"), three in Portuguese, where Monday and Friday both start with "Se".
      */
-    fun weekdayInitials(dow: DayOfWeek, locale: Locale = Locale.getDefault()): String {
+    fun weekdayInitials(dow: DayOfWeek, locale: Locale = own): String {
         val twoAreEnough = DayOfWeek.entries.distinctBy { weekdayNarrow(it, locale).take(2) }.size == 7
         return weekdayNarrow(dow, locale).take(if (twoAreEnough) 2 else 3)
     }
