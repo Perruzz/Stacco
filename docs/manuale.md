@@ -225,4 +225,4 @@ Non basta? Apri una [segnalazione](https://github.com/Perruzz/Stacco/issues).
 
 ---
 
-Stacco è gratuito e open source. Ogni tanto, al massimo una volta ogni tre settimane, *Oggi* mostra una piccola scheda per [offrire un caffè](https://buymeacoffee.com/peruzz): si può nascondere per sempre.
+Stacco è gratuito e open source. Nella versione di GitHub, al massimo una volta ogni tre settimane, *Oggi* mostra una piccola scheda per [offrire un caffè](https://buymeacoffee.com/peruzz): si può nascondere per sempre.

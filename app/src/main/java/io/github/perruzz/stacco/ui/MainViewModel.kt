@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.perruzz.stacco.BuildConfig
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.StaccoApp
 import io.github.perruzz.stacco.data.Backup
@@ -320,7 +321,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Only when the app opens on an already set up Stacco: never during or right after onboarding.
             val current = repo.data.first()
             val today = LocalDate.now()
-            if (current.onboardingDone && SupportRules.isDue(current.support, installDate(), today)) {
+            if (BuildConfig.DONATIONS && current.onboardingDone && SupportRules.isDue(current.support, installDate(), today)) {
                 _support.value = true
                 repo.update { it.copy(support = SupportRules.postponed(it.support, today)) }
             }

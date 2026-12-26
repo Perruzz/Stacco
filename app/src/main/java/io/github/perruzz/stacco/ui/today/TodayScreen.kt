@@ -83,6 +83,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.perruzz.stacco.BuildConfig
 import io.github.perruzz.stacco.Links
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.domain.BankAlert
@@ -312,7 +313,7 @@ fun TodayScreen(viewModel: MainViewModel, onOpenTab: (MainTab) -> Unit) {
                 day.onCall?.let { RecoveryReminderCard(it, onOpen = { onOpenTab(MainTab.BANK) }) }
             }
             Appear(index++, under) { BankSummaryCard(s, onOpen = { onOpenTab(MainTab.BANK) }) }
-            Appear(index++, under) {
+            if (BuildConfig.DONATIONS) Appear(index++, under) {
                 AnimatedVisibility(
                     visible = supportDue,
                     enter = fadeIn(tween(500)) + expandVertically(spring(dampingRatio = 0.8f, stiffness = 300f)),

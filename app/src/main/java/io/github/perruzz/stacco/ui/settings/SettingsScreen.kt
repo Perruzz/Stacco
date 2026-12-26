@@ -299,7 +299,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
                             IndexRow(SettingsPage.DATA, Icons.Rounded.Upload, MaterialTheme.colorScheme.tertiary, stringResource(R.string.settings_sum_data)) { page = it }
                             IndexRow(SettingsPage.ABOUT, Icons.Rounded.AutoAwesome, StaccoTheme.colors.travel, stringResource(R.string.about_version, BuildConfig.VERSION_NAME)) { page = it }
                         }
-                        DonateCard(onClick = { openUrl(context, Links.DONATE) })
+                        if (BuildConfig.DONATIONS) DonateCard(onClick = { openUrl(context, Links.DONATE) })
                     }
 
                     SettingsPage.WORK -> {

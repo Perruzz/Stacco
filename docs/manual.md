@@ -225,4 +225,4 @@ Still stuck? Open an [issue](https://github.com/Perruzz/Stacco/issues).
 
 ---
 
-Stacco is free and open source. Now and then, at most once every three weeks, *Today* shows a small card to [buy me a coffee](https://buymeacoffee.com/peruzz): you can hide it for good.
+Stacco is free and open source. In the GitHub version, at most once every three weeks, *Today* shows a small card to [buy me a coffee](https://buymeacoffee.com/peruzz): you can hide it for good.

@@ -54,16 +54,20 @@ android {
     // Two ways to get Stacco, same app and same data: Google Play updates it by itself, while the
     // APK published on GitHub looks there for new versions once a day. Google Play does not allow
     // an app to update itself from elsewhere, so the Play build carries no update check at all
-    // (and no Internet access: see src/play/AndroidManifest.xml).
+    // (and no Internet access: see src/play/AndroidManifest.xml). Nor does it allow an app to lead
+    // people to a payment outside of it, donations to a developer included: only the GitHub build
+    // asks for a coffee.
     flavorDimensions += "store"
     productFlavors {
         create("github") {
             dimension = "store"
             buildConfigField("boolean", "GITHUB_UPDATES", "true")
+            buildConfigField("boolean", "DONATIONS", "true")
         }
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "GITHUB_UPDATES", "false")
+            buildConfigField("boolean", "DONATIONS", "false")
         }
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.perruzz.stacco.BuildConfig
 import io.github.perruzz.stacco.R
 import io.github.perruzz.stacco.data.StaccoRepository
 import io.github.perruzz.stacco.data.day
@@ -220,6 +221,16 @@ class ScreensFitTest {
     fun everyScreenFitsWithShifts() {
         show("it") { shifts() }
         lookAround("shifts")
+    }
+
+    /** Google Play forbids leading people to a payment outside of it: only the GitHub build asks for a coffee. */
+    @Test
+    fun onlyTheGitHubBuildAsksForACoffee() {
+        show("it") { fixed() }
+        tap(tab(R.string.tab_settings))
+        val cards = rule.onAllNodes(hasText(words.getString(R.string.donate_title))).fetchSemanticsNodes().size
+        assertEquals(if (BuildConfig.GITHUB_UPDATES) 1 else 0, cards)
+        assertEquals(BuildConfig.GITHUB_UPDATES, BuildConfig.DONATIONS)
     }
 
     /** The dial of the next stamp comes up under the finger: tapped twice, the entry used to start the break too. */
