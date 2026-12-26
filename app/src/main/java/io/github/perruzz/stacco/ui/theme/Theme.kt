@@ -89,14 +89,29 @@ fun Color.lighter(amount: Float): Color =
 
 @Composable
 @ReadOnlyComposable
-fun shiftColor(index: Int): Color {
-    val palette = if (StaccoTheme.dark) ShiftColorsDark else ShiftColorsLight
-    return palette[Math.floorMod(index, palette.size)]
-}
+fun shiftColor(index: Int): Color = shiftColorOf(index, StaccoTheme.dark)
 
 @Composable
 @ReadOnlyComposable
-fun shiftContainer(index: Int): Color = shiftColor(index).copy(alpha = if (StaccoTheme.dark) 0.24f else 0.18f)
+fun shiftContainer(index: Int): Color = shiftContainerOf(index, StaccoTheme.dark)
+
+/** [shiftColor] outside a composition. */
+internal fun shiftColorOf(index: Int, dark: Boolean): Color {
+    val palette = if (dark) ShiftColorsDark else ShiftColorsLight
+    return palette[Math.floorMod(index, palette.size)]
+}
+
+internal fun shiftContainerOf(index: Int, dark: Boolean): Color = shiftColorOf(index, dark).copy(alpha = if (dark) 0.24f else 0.18f)
+
+/** The colour a day of [type] fills its place with, outside a composition. */
+internal fun StaccoColors.containerOf(type: DayType): Color = when (type) {
+    DayType.OFFICE -> officeContainer
+    DayType.SMART -> smartContainer
+    DayType.TRAVEL -> travelContainer
+    DayType.VACATION -> vacationContainer
+    DayType.SICK -> sickContainer
+    DayType.HOLIDAY -> holidayContainer
+}
 
 /**
  * How things move in Stacco. Whatever changes place or size runs on springs, so it can be caught
@@ -139,18 +154,8 @@ fun DayType?.tint(): Color {
 
 @Composable
 @ReadOnlyComposable
-fun DayType?.container(): Color {
-    val c = StaccoTheme.colors
-    return when (this) {
-        DayType.OFFICE -> c.officeContainer
-        DayType.SMART -> c.smartContainer
-        DayType.TRAVEL -> c.travelContainer
-        DayType.VACATION -> c.vacationContainer
-        DayType.SICK -> c.sickContainer
-        DayType.HOLIDAY -> c.holidayContainer
-        null -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-}
+fun DayType?.container(): Color =
+    if (this == null) MaterialTheme.colorScheme.surfaceContainerHigh else StaccoTheme.colors.containerOf(this)
 
 @Composable
 @ReadOnlyComposable

@@ -74,6 +74,13 @@ class WorkCalendar(
 
     fun record(date: LocalDate): DayRecord? = days[date]
 
+    private val months: Map<YearMonth, List<Pair<LocalDate, DayRecord>>> by lazy {
+        days.toList().sortedBy { it.first }.groupBy { YearMonth.from(it.first) }
+    }
+
+    /** The days of [month] with something written in them, in order. */
+    fun recorded(month: YearMonth): List<Pair<LocalDate, DayRecord>> = months[month].orEmpty()
+
     fun holiday(date: LocalDate): Holiday? {
         if (work.nationalHolidays) nationalHoliday(date)?.let { return it }
         return if (work.patronDay != 0 && date.monthValue * 100 + date.dayOfMonth == work.patronDay) Holiday.PATRON else null

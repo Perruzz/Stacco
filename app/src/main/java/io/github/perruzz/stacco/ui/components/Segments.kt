@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
 import io.github.perruzz.stacco.ui.theme.StaccoTheme
+import kotlin.math.floor
 
 /** The two ends of something sliding between slots: the leading one runs ahead, the other follows. */
 @Composable
@@ -131,7 +132,29 @@ fun <T> Segments(
  */
 @Composable
 internal fun fitOneLine(style: TextStyle, min: TextUnit = 9.sp): TextAutoSize? =
-    if (LocalDensity.current.fontScale > 1.05f) TextAutoSize.StepBased(minFontSize = min, maxFontSize = style.fontSize.takeOrElse { 14.sp }) else null
+    if (LocalDensity.current.fontScale > 1.05f) OneLine(max = style.fontSize.takeOrElse { 14.sp }, min = min) else null
+
+/**
+ * One line as large as it fits. It tries its own size first, which is nearly always the right one, and
+ * then goes straight to the one that fits: looking for it by halves, as [TextAutoSize.StepBased] does,
+ * lays each text out seven times.
+ */
+internal data class OneLine(val max: TextUnit, val min: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        val whole = performLayout(constraints, text, max)
+        if (!whole.isCut()) return max
+        val taken = whole.multiParagraph.maxIntrinsicWidth
+        val room = if (constraints.hasBoundedWidth && taken > constraints.maxWidth) constraints.maxWidth / taken else 1f
+        var size = floor(max.value * room * 4f) / 4f
+        while (size > min.value) {
+            if (!performLayout(constraints, text, size.sp).isCut()) return size.sp
+            size -= 0.25f
+        }
+        return min
+    }
+
+    private fun TextLayoutResult.isCut() = didOverflowWidth || didOverflowHeight
+}
 
 /**
  * For a text on more lines: with large fonts on a narrow screen it shrinks, down to [min], when a
@@ -175,6 +198,6 @@ fun SegmentLabel(text: String, style: TextStyle = LocalTextStyle.current, color:
         textAlign = TextAlign.Center,
         maxLines = if (singleWord) 1 else 2,
         softWrap = !singleWord,
-        autoSize = if (singleWord) TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = style.fontSize.takeOrElse { 14.sp }) else wholeWords(style, min = 7.sp),
+        autoSize = if (singleWord) OneLine(max = style.fontSize.takeOrElse { 14.sp }, min = 7.sp) else wholeWords(style, min = 7.sp),
     )
 }
