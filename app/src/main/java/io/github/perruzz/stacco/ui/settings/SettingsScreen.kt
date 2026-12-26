@@ -116,6 +116,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -627,7 +628,13 @@ fun SettingsScreen(viewModel: MainViewModel) {
                         }
                     }
 
-                    SettingsPage.ABOUT -> AboutCard(onGithub = { openUrl(context, Links.GITHUB) })
+                    SettingsPage.ABOUT -> {
+                        val language = LocalConfiguration.current.locales[0].language
+                        AboutCard(
+                            onGithub = { openUrl(context, Links.SOURCE) },
+                            onPrivacy = { openUrl(context, Links.privacy(language)) },
+                        )
+                    }
                 }
             }
         }
@@ -1097,7 +1104,7 @@ private fun DonateCard(onClick: () -> Unit) {
 }
 
 @Composable
-private fun AboutCard(onGithub: () -> Unit) {
+private fun AboutCard(onGithub: () -> Unit, onPrivacy: () -> Unit) {
     StaccoCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val drawn = remember { Animatable(0f) }
@@ -1125,7 +1132,7 @@ private fun AboutCard(onGithub: () -> Unit) {
             if (BuildConfig.GITHUB_UPDATES) UpdateRow()
             SettingRow(icon = Icons.Rounded.Code, title = stringResource(R.string.about_github), subtitle = "github.com/Perruzz/Stacco", onClick = onGithub)
             SettingRow(icon = Icons.Rounded.AutoAwesome, title = stringResource(R.string.about_fonts), subtitle = stringResource(R.string.about_fonts_sub))
-            SettingRow(icon = Icons.Rounded.Lock, title = stringResource(R.string.about_privacy), subtitle = stringResource(R.string.about_privacy_sub))
+            SettingRow(icon = Icons.Rounded.Lock, title = stringResource(R.string.about_privacy), subtitle = stringResource(R.string.about_privacy_sub), onClick = onPrivacy)
         }
     }
 }
