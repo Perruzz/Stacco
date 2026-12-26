@@ -151,6 +151,25 @@ class MonthGridTest {
         rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
     }
 
+    /** Below the last week there is nothing to pick: the days after it are out of sight. */
+    @Test
+    fun aFingerThatGoesOnUnderTheGridStopsAtItsLastDay() {
+        show()
+        val from = day(30).fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("month").performTouchInput {
+            down(from.center)
+            advanceEventTime(700)
+            moveBy(Offset(1f, 1f))
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("month").performTouchInput {
+            moveTo(Offset(width - 5f, from.bottom + from.height * 1.6f))
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(LocalDate.of(2027, 1, 3), reached)
+    }
+
     @Test
     fun talkBackReadsTheWholeDayOnceTheMonthIsStill() {
         show()

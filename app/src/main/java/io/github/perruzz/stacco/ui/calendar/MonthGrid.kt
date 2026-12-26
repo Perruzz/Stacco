@@ -128,6 +128,9 @@ private val DAY_CORNER = 17.dp
 /** The lap outside a ring goes past its cell by about two dp: room for it where the pages of the months end. */
 internal val LAP_ROOM = 3.dp
 
+/** How faint the days of the months around are. */
+private const val FAINT = 0.28f
+
 /** How much a picked day steps back into its frame, with the lap outside its ring. */
 private const val PICKED_STEP = 0.17f
 
@@ -145,7 +148,11 @@ private fun startOf(month: YearMonth, firstDow: DayOfWeek): LocalDate {
 internal fun weeksOf(month: YearMonth, firstDow: DayOfWeek): Int =
     ((month.atDay(1).dayOfWeek.value - firstDow.value + 7) % 7 + month.lengthOfMonth() + 6) / 7
 
-/** The days picked in a month: the same ones are the same, and the months beside it are left alone. */
+/** From the first to the last day on the grid of [month], those of the months around it included. */
+internal fun gridOf(month: YearMonth, firstDow: DayOfWeek): ClosedRange<LocalDate> =
+    startOf(month, firstDow).let { it..it.plusDays(weeksOf(month, firstDow) * 7 - 1L) }
+
+/** The days picked on a grid: the same ones are the same, and the months beside it are left alone. */
 @Immutable
 internal data class Picks(val days: Set<LocalDate>)
 
@@ -622,10 +629,12 @@ internal fun MonthGrid(
             val gapX = DAY_GAP.toPx()
             val rowStep = (cellHeight + WEEK_GAP).toPx()
             val room = LAP_ROOM.toPx()
+            val weeks = looks.size / 7
             fun dayAt(p: Offset): LocalDate {
                 val cell = (size.width - 2 * room - 6 * gapX) / 7f
                 val col = ((p.x - room) / (cell + gapX)).toInt().coerceIn(0, 6)
-                val row = ((p.y - room) / rowStep).toInt().coerceIn(0, 5)
+                // Under the last week there are no days: a finger that went on down picked some of the next month, out of sight.
+                val row = ((p.y - room) / rowStep).toInt().coerceIn(0, weeks - 1)
                 return start.plusDays((row * 7 + col).toLong())
             }
             // The long press itself is handled by the day (so that letting go is not also a tap);
@@ -825,7 +834,7 @@ private class MonthPaint(
                 canvas.scale(scale, scale)
                 canvas.translate(-w / 2f, -h / 2f)
             }
-            draw(i, look, w, h, (if (look.inMonth) 1f else 0.28f) * minOf(1f, v * 1.6f), day)
+            draw(i, look, w, h, (if (look.inMonth) 1f else FAINT) * minOf(1f, v * 1.6f), day)
             canvas.restore()
         }
     }
@@ -944,8 +953,9 @@ private class MonthPaint(
                 val room = LAP_ROOM.roundToPx()
                 val x = w - side + room
                 val y = -room.toFloat()
+                // A day picked in the month beside is as picked as the others, faint as it is.
                 scale(p, Offset(x + side / 2f, y + side / 2f)) {
-                    badge(marks.check, x, y, side, 12.dp.roundToPx(), scheme.primary, scheme.onPrimary, alpha)
+                    badge(marks.check, x, y, side, 12.dp.roundToPx(), scheme.primary, scheme.onPrimary, if (look.inMonth) alpha else alpha / FAINT)
                 }
             }
         }

@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,7 +66,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,6 +73,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -158,19 +157,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val PAGES = 241
-private const val CENTER = 120
-
 @Composable
 fun CalendarScreen(viewModel: MainViewModel) {
     val dataState by viewModel.data.collectAsStateWithLifecycle()
     val data = dataState ?: return
     val today by viewModel.currentDate.collectAsStateWithLifecycle()
     val live by viewModel.liveDay.collectAsStateWithLifecycle()
-    val baseMonth = remember { YearMonth.now() }
     val calendar = remember(data) { WorkCalendar.from(data) }
     val firstDow = remember { Engine.firstDayOfWeek() }
-    val pager = rememberPagerState(initialPage = CENTER) { PAGES }
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<LocalDate?>(null) }
     // Shift planning: when a shift (or rest) is picked, tapping days assigns it.
@@ -182,9 +176,10 @@ fun CalendarScreen(viewModel: MainViewModel) {
     var dragAnchor by remember { mutableStateOf<LocalDate?>(null) }
     var dragBase by remember { mutableStateOf(emptySet<LocalDate>()) }
     var dragRemoving by remember { mutableStateOf(false) }
-    // Month export: the month is remembered while the system file picker is open.
+    // Month export: the month is remembered while the system file picker is open, even if the screen is
+    // made again meanwhile (the phone turned on its side): the file was left empty, and nobody said so.
     val context = LocalContext.current
-    var exporting by remember { mutableStateOf<YearMonth?>(null) }
+    var exporting by rememberSaveable { mutableStateOf<YearMonth?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         val target = exporting
         exporting = null
@@ -197,12 +192,12 @@ fun CalendarScreen(viewModel: MainViewModel) {
         }
     }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    // The month the calendar is going to, from the start: its name and its figures change as the grid
-    // sets off, not half way, where the work they take would stop it. Read only by what shows it, so
-    // that going to another month does not compose the whole screen again.
-    val month = remember { derivedStateOf { baseMonth.plusMonths((pager.targetPage - CENTER).toLong()) } }
+    val months = rememberMonths(today, busy = selecting || painting)
+    val pager = months.pager
+    val month = months.going
+    val thisMonth = remember(today) { YearMonth.from(today) }
     fun goTo(page: Int) {
-        scope.launch { pager.animateScrollToPage(page, animationSpec = MonthSpring) }
+        scope.launch { months.goTo(page) }
     }
     val figures = rememberDayFigures()
     val marks = rememberDayMarks()
@@ -230,7 +225,7 @@ fun CalendarScreen(viewModel: MainViewModel) {
                 .padding(start = 20.dp, end = 20.dp, top = top + 12.dp, bottom = bottom + 120.dp + barSpace),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Appear(0) { MonthHead(month, baseMonth, onPrevious = { goTo(pager.targetPage - 1) }, onNext = { goTo(pager.targetPage + 1) }, onToday = { goTo(CENTER) }) }
+            Appear(0) { MonthHead(month, thisMonth, onPrevious = { goTo(pager.targetPage - 1) }, onNext = { goTo(pager.targetPage + 1) }, onToday = { goTo(months.pageOf(thisMonth)) }) }
 
             if (calendar.isShiftMode && data.work.shifts.isEmpty()) {
                 Appear(1) { Hint(icon = Icons.Rounded.Info, text = stringResource(R.string.calendar_no_shifts)) }
@@ -270,13 +265,13 @@ fun CalendarScreen(viewModel: MainViewModel) {
                         state = pager,
                         beyondViewportPageCount = aside,
                         modifier = Modifier.fillMaxWidth().asTallAs(pager) { page ->
-                            val weeks = weeksOf(baseMonth.plusMonths((page - CENTER).toLong()), firstDow)
+                            val weeks = weeksOf(months.at(page), firstDow)
                             LAP_ROOM + cell * weeks + WEEK_GAP * (weeks - 1)
                         },
                         verticalAlignment = Alignment.Top,
                         pageSpacing = 14.dp - LAP_ROOM * 2,
                     ) { page ->
-                        val pageMonth = baseMonth.plusMonths((page - CENTER).toLong())
+                        val pageMonth = months.at(page)
                         MonthGrid(
                             month = pageMonth,
                             data = data,
@@ -284,7 +279,7 @@ fun CalendarScreen(viewModel: MainViewModel) {
                             today = today,
                             live = live,
                             firstDow = firstDow,
-                            picks = Picks(picked.filterTo(mutableSetOf()) { YearMonth.from(it) == pageMonth }),
+                            picks = Picks(gridOf(pageMonth, firstDow).let { grid -> picked.filterTo(mutableSetOf()) { it in grid } }),
                             figures = figures,
                             marks = marks,
                             lands = aside == 0,
@@ -464,9 +459,6 @@ private fun MonthTitle(month: YearMonth) {
         Text(month.year.toString(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.alignByBaseline())
     }
 }
-
-/** How the calendar goes to another month with its buttons: slowly enough to see it go by. */
-private val MonthSpring = spring<Float>(dampingRatio = 1f, stiffness = 170f)
 
 /**
  * As tall as the page in front and, between two pages, as far as it has gone from the height of one
